@@ -1,7 +1,8 @@
 /* ============================================================
-   PLOT & PLAN — Live 3D/5D Prototype · scene.js
-   Three.js scene: diorama plot, procedural modern villa,
-   drawable 2D blueprint, room hitboxes, tween engine.
+   PLOT & PLAN — Live 3D/5D Prototype · scene.js  (v2.0)
+   Three.js scene: architect-style drawable 2D blueprint,
+   realistic procedural modern villa (materials, furnished
+   interiors, landscaping), room hitboxes, tween engine.
    Built with Three.js r128 (UMD) — works offline / file://
    ============================================================ */
 (function () {
@@ -112,9 +113,10 @@
   PNP.camera = camera;
 
   /* ---------------- lights ---------------- */
-  scene.add(new THREE.HemisphereLight(0xdceaff, 0xdfe7d8, 0.8));
-  const sun = new THREE.DirectionalLight(0xfff8ec, 1.0);
-  sun.position.set(13, 22, 9);
+  const hemi = new THREE.HemisphereLight(0xdceaff, 0xdfe7d8, 0.72);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff2df, 1.02);
+  sun.position.set(14, 24, 10);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -18; sun.shadow.camera.right = 18;
@@ -122,8 +124,21 @@
   sun.shadow.camera.near = 4; sun.shadow.camera.far = 60;
   sun.shadow.bias = -0.0004;
   scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xdfeeff, 0.28);
+  const fill = new THREE.DirectionalLight(0xdfeeff, 0.3);
   fill.position.set(-10, 7, -8); scene.add(fill);
+  // warm interior lights (used by Inside Tour)
+  const interiorLights = [
+    [-3.0, 2.6,  1.5], [0.0, 2.6, -2.6], [3.6, 2.6, -2.0], [-7.8, 2.4, 2.5],
+    [-2.5, 5.9, -2.0], [2.4, 5.9, -2.2], [-3.6, 5.9, 1.8], [3.2, 5.9, 1.4]
+  ].map(function (p) {
+    const l = new THREE.PointLight(0xffd9a0, 0, 8.5, 2);
+    l.position.set(p[0], p[1], p[2]); scene.add(l); return l;
+  });
+  PNP.setInteriorLights = function (on) {
+    interiorLights.forEach(function (l) {
+      PNP.tween({ dur: 700, update: function (k) { l.intensity = (on ? 0.45 : 0) * k; } });
+    });
+  };
 
   /* ---------------- materials ---------------- */
   function mat(color, opt) {
@@ -131,34 +146,63 @@
     return m;
   }
   const M = {
-    plaster:   mat(0xEDE9DF),
-    plasterIn: mat(0xE4DFD2),
-    upperWall: mat(0xF4F1E9),
-    concrete:  mat(0xC9C3B4),
-    slabTop:   mat(0xB9C4D0, { roughness: 0.85 }),
+    plaster:   mat(0xE9E2D3),                                   // warm greige render
+    plasterIn: mat(0xE3DAC5),
+    upperWall: mat(0xF3EFE5),
+    accent:    mat(0x39424F, { roughness: 0.78 }),              // charcoal cladding
+    concrete:  mat(0xC4BEAF),
+    slabTop:   mat(0x3A434E, { roughness: 0.85 }),              // dark roof
     plinth:    mat(0xECE7DC),
-    grass:     mat(0x8CBE72, { roughness: 1 }),
-    grassDeep: mat(0x8BBD77, { roughness: 1 }),
-    drive:     mat(0xCFD6DE, { roughness: 1 }),
+    grass:     mat(0x79AC5E, { roughness: 1 }),
+    grassLit:  mat(0x8ABA6C, { roughness: 1 }),
+    hedge:     mat(0x55823F, { roughness: 1 }),
+    soil:      mat(0x6B5136, { roughness: 1 }),
+    drive:     mat(0xC7CDD5, { roughness: 1 }),
     path:      mat(0xE7DFCE, { roughness: 1 }),
-    wood:      mat(0xC9A87C, { roughness: 0.8 }),
-    woodDark:  mat(0xB08D5F, { roughness: 0.8 }),
-    frame:     mat(0x3D4C63, { roughness: 0.6 }),
-    glass:     mat(0xAED4F5, { transparent: true, opacity: 0.34, roughness: 0.15, metalness: 0.1 }),
+    wood:      mat(0xA9793F, { roughness: 0.72 }),              // warm oak cladding
+    woodDark:  mat(0x8B6B45, { roughness: 0.75 }),
+    deckWood:  mat(0xB08550, { roughness: 0.85 }),
+    frame:     mat(0x2E3745, { roughness: 0.55, metalness: 0.25 }),
+    glass:     mat(0xAED4F5, { transparent: true, opacity: 0.32, roughness: 0.12, metalness: 0.15 }),
     glassRail: mat(0xBCE0F8, { transparent: true, opacity: 0.3, roughness: 0.1, metalness: 0.1 }),
-    doorOrange:mat(0xC25508, { roughness: 0.55 }),
-    garageDoor:mat(0x77879B, { roughness: 0.7 }),
+    doorOrange:mat(0xC25508, { roughness: 0.5 }),
+    garageDoor:mat(0x55606E, { roughness: 0.7 }),
     roofBlue:  mat(0xA7B6C6, { roughness: 0.9 }),
-    water:     mat(0x2E9BC6, { transparent: true, opacity: 0.85, roughness: 0.25, metalness: 0.15 }),
+    water:     mat(0x2FA6C9, { transparent: true, opacity: 0.82, roughness: 0.18, metalness: 0.2 }),
+    waterLit:  mat(0x66C8E2, { transparent: true, opacity: 0.45, roughness: 0.2, metalness: 0.1 }),
     poolDeck:  mat(0xEDE7DB, { roughness: 1 }),
+    coping:    mat(0xF4F1E8, { roughness: 0.9 }),
     trunk:     mat(0x8A6B4F, { roughness: 1 }),
     leaf1:     mat(0x7FB069, { roughness: 1 }),
     leaf2:     mat(0x6BA15C, { roughness: 1 }),
     leaf3:     mat(0x8FBF73, { roughness: 1 }),
+    leafDark:  mat(0x4F7A45, { roughness: 1 }),
+    flowerO:   mat(0xE07B39, { roughness: 0.8 }),
+    flowerW:   mat(0xF3EFE4, { roughness: 0.8 }),
+    flowerR:   mat(0xC74A4A, { roughness: 0.8 }),
     lamp:      mat(0xFFF2C8, { emissive: 0xFFD98A, emissiveIntensity: 0.9 }),
     pole:      mat(0x46586E, { roughness: 0.7 })
   };
   PNP.MATS = M;
+
+  /* soft contact shadow texture (grounds the house realistically) */
+  function contactShadow(w, d, opacity, x, y, z) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(128, 128, 20, 128, 128, 126);
+    g.addColorStop(0, 'rgba(30,42,60,' + opacity + ')');
+    g.addColorStop(0.55, 'rgba(30,42,60,' + opacity * 0.45 + ')');
+    g.addColorStop(1, 'rgba(30,42,60,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(cv);
+    const msh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+    );
+    msh.rotation.x = -Math.PI / 2; msh.position.set(x, y, z);
+    msh.renderOrder = 1;
+    return msh;
+  }
 
   /* ---------------- geometry helpers (origin at bottom) ---------------- */
   function box(w, h, d, material, x, y, z, mode) {
@@ -186,8 +230,14 @@
   plinth.castShadow = false; plinth.receiveShadow = true;
   baseGroup.add(plinth);
   const lawn = box(24.6, 0.1, 18.6, M.grass, 0, -0.08, 0);
-  lawn.castShadow = false;
+  lawn.castShadow = false; lawn.receiveShadow = true;
   baseGroup.add(lawn);
+  // two-tone grass patches for a richer lawn
+  [[-9.5, -5.5, 6.5, 4.2], [3.5, -6.8, 8.5, 3.4], [-10.6, 3.4, 4.6, 3.0], [6.5, 5.6, 7.0, 3.2]].forEach(function (p) {
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(p[2], p[3]), M.grassLit);
+    patch.rotation.x = -Math.PI / 2; patch.position.set(p[0], 0.025, p[1]);
+    patch.receiveShadow = true; baseGroup.add(patch);
+  });
   scene.add(baseGroup);
 
   /* ---------------- labels ---------------- */
@@ -221,11 +271,12 @@
     }
   }
 
-  /* ---------------- blueprint (stage 1) ---------------- */
+  /* ---------------- blueprint (stage 1) — architect sheet ---------------- */
   const bpGroup = new THREE.Group();
   const hiGroup = new THREE.Group();
   scene.add(hiGroup);
-  const bp = { rooms: [], tints: [], highlights: [], dim: [], grid: null, upperOutline: null, plotOutline: null };
+  const bp = { rooms: [], tints: [], highlights: [], dim: [], grid: null, upperOutline: null, plotOutline: null,
+               walls2d: [], glass2d: [], sheetLines: [], furn: [], paper: null };
   function rectPoints(x0, x1, z0, z1, y) {
     return [
       new THREE.Vector3(x0, y, z0), new THREE.Vector3(x1, y, z0),
@@ -233,41 +284,94 @@
       new THREE.Vector3(x0, y, z0)
     ];
   }
-  function makeLine(points, color, dashed) {
+  function makeLine(points, color, dashed, opacity) {
     const g = new THREE.BufferGeometry().setFromPoints(points);
     const m = dashed
-      ? new THREE.LineDashedMaterial({ color: color, dashSize: 0.45, gapSize: 0.3, transparent: true, opacity: 0.95 })
-      : new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.95 });
+      ? new THREE.LineDashedMaterial({ color: color, dashSize: 0.45, gapSize: 0.3, transparent: true, opacity: opacity || 0.95 })
+      : new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: opacity || 0.95 });
     const line = new THREE.Line(g, m);
     if (dashed) line.computeLineDistances();
     line.geometry.setDrawRange(0, 0);
     return line;
   }
+  // registers a 2D footprint rectangle (used by furniture.js to draw plan symbols)
+  PNP.addBlueprintSymbol = function (x, z, w, d, rot) {
+    const hw = w / 2, hd = d / 2, c = Math.cos(rot || 0), s = Math.sin(rot || 0);
+    function pt(lx, lz) { return new THREE.Vector3(x + lx * c - lz * s, 0.1, z + lx * s + lz * c); }
+    const pts = [pt(-hw, -hd), pt(hw, -hd), pt(hw, hd), pt(-hw, hd), pt(-hw, -hd)];
+    const line = makeLine(pts, 0x54687F, false, 0.8);
+    bp.furn.push(line); bpGroup.add(line);
+    return line;
+  };
   (function buildBlueprint() {
+    // drawing-sheet paper
+    const paperM = new THREE.MeshBasicMaterial({ color: 0xF7FAFF, transparent: true, opacity: 1, depthWrite: false });
+    const paper = new THREE.Mesh(new THREE.PlaneGeometry(26.6, 20.2), paperM);
+    paper.rotation.x = -Math.PI / 2; paper.position.y = 0.03; paper.renderOrder = 0;
+    bp.paper = paper; bpGroup.add(paper);
     // subtle grid
     const grid = new THREE.GridHelper(26, 26, 0xD9E8F9, 0xE9F2FD);
     grid.material.transparent = true; grid.material.opacity = 0.4;
     grid.position.y = 0.04;
     bp.grid = grid; bpGroup.add(grid);
+    // sheet border + title block strip
+    bp.sheetLines.push(makeLine(rectPoints(-12.7, 12.7, -9.7, 9.7, 0.06), 0x163A67, false, 0.9));
+    bp.sheetLines.push(makeLine(rectPoints(6.9, 12.7, 8.55, 9.7, 0.06), 0x163A67, false, 0.9));
+    bp.sheetLines.push(makeLine([new THREE.Vector3(6.9, 0.06, 9.12), new THREE.Vector3(12.7, 0.06, 9.12)], 0x163A67, false, 0.7));
+    bp.sheetLines.forEach(function (l) { bpGroup.add(l); });
     // plot outline + dims
     bp.plotOutline = makeLine(rectPoints(-12.3, 12.3, -9.3, 9.3, 0.07), 0x1B5FD0);
     bpGroup.add(bp.plotOutline);
-    // ground outer wall outline (solid) & upper outline (dashed)
-    bp.outerLine = makeLine(rectPoints(-6, 6, -4.5, 4.5, 0.075), 0x163A67);
+    // wall poché — real wall thickness, drawn as flat dark strips
+    const wallMat = new THREE.MeshBasicMaterial({ color: 0x163A66, transparent: true, opacity: 0.96, depthWrite: false });
+    const WALLS2D = [
+      [ -6, -4.5,  6, -4.5], [ 6, -4.5,  6,  4.5], [ -6,  4.5, -6, -4.5],   // outer (front pieces below)
+      [ -6, 4.5, -5.5, 4.5], [ -0.8, 4.5, -0.35, 4.5], [ 1.5, 4.5, 1.95, 4.5], [ 5.5, 4.5, 6, 4.5],
+      [ -9.3, 0.7, -6.4, 0.7], [ -9.3, 0.7, -9.3, 4.3], [ -6.4, 0.7, -6.4, 4.3], // garage
+      [ -0.55, 0.43, -0.55, 4.37], [ 1.65, -1.1, 1.65, 2.4],
+      [ -5.7, 0.15, -2.3, 0.15], [ -1.9, -1.15, 1.3, -1.15], [ 2.35, 0.28, 2.35, 4.42]
+    ];
+    WALLS2D.forEach(function (w) {
+      const dx = w[2] - w[0], dz = w[3] - w[1];
+      const len = Math.sqrt(dx * dx + dz * dz) + 0.16;
+      const horiz = Math.abs(dz) < Math.abs(dx);
+      const geo = new THREE.BoxGeometry(horiz ? len : 0.16, 0.045, horiz ? 0.16 : len);
+      const msh = new THREE.Mesh(geo, wallMat);
+      msh.position.set((w[0] + w[2]) / 2, 0.095, (w[1] + w[3]) / 2);
+      msh.renderOrder = 1;
+      bp.walls2d.push(msh); bpGroup.add(msh);
+    });
+    // front glazing strips (light blue) + door swing symbol
+    const glassMat = new THREE.MeshBasicMaterial({ color: 0x7FB6F8, transparent: true, opacity: 0.9, depthWrite: false });
+    [[-5.5, -0.8], [-0.35, 1.5], [1.95, 5.5]].forEach(function (s) {
+      const msh = new THREE.Mesh(new THREE.BoxGeometry(s[1] - s[0], 0.04, 0.07), glassMat);
+      msh.position.set((s[0] + s[1]) / 2, 0.1, 4.5);
+      bp.glass2d.push(msh); bpGroup.add(msh);
+    });
+    const arcPts = [];
+    for (let a = -Math.PI / 2; a <= 0.001; a += Math.PI / 10) {
+      arcPts.push(new THREE.Vector3(0.075 + Math.cos(a) * 0.95, 0.1, 4.5 + Math.sin(a) * 0.95));
+    }
+    bp.doorArc = makeLine(arcPts.concat([new THREE.Vector3(0.075, 0.1, 3.55), new THREE.Vector3(0.075, 0.1, 4.5)]), 0x54687F, false, 0.8);
+    bpGroup.add(bp.doorArc);
+    // ground outer outline (over poché) & upper outline (dashed)
+    bp.outerLine = makeLine(rectPoints(-6, 6, -4.5, 4.5, 0.11), 0x163A67);
     bpGroup.add(bp.outerLine);
-    bp.upperOutline = makeLine(rectPoints(-5, 5, -4.5, 3.4, 0.075), 0x1B5FD0, true);
+    bp.upperOutline = makeLine(rectPoints(-5, 5, -4.5, 3.4, 0.11), 0x1B5FD0, true);
     bpGroup.add(bp.upperOutline);
-    bp.garageOutline = makeLine(rectPoints(-9.3, -6.4, 0.7, 4.3, 0.075), 0x163A67);
+    bp.garageOutline = makeLine(rectPoints(-9.3, -6.4, 0.7, 4.3, 0.11), 0x163A67);
     bpGroup.add(bp.garageOutline);
-    // room outlines + tints
+    // room outlines + tints (upper rooms dashed & lighter)
     ROOMS.forEach(function (r, i) {
-      const line = makeLine(rectPoints(r.x0, r.x1, r.z0, r.z1, 0.08), 0x163A67);
+      const upper = r.y > 0;
+      const line = makeLine(rectPoints(r.x0, r.x1, r.z0, r.z1, 0.115), upper ? 0x1B5FD0 : 0x163A67, upper, upper ? 0.75 : 0.95);
       bp.rooms.push(line); bpGroup.add(line);
       const tg = new THREE.PlaneGeometry(r.w, r.d);
       tg.rotateX(-Math.PI / 2);
       const tm = new THREE.MeshBasicMaterial({ color: r.tint, transparent: true, opacity: 0, depthWrite: false });
       const tint = new THREE.Mesh(tg, tm);
-      tint.position.set(r.cx, 0.055, r.cz);
+      tint.position.set(r.cx, upper ? 0.058 : 0.052, r.cz);
+      tint.renderOrder = 0;
       bp.tints.push(tint); bpGroup.add(tint);
       // highlight plane (explore stage)
       const hg = new THREE.PlaneGeometry(r.w - 0.1, r.d - 0.1);
@@ -277,14 +381,30 @@
       hi.position.set(r.cx, r.y + 0.09, r.cz);
       hi.visible = false;
       bp.highlights.push(hi); hiGroup.add(hi);
-      // label
-      const lift = r.y > 0 ? 0 : 0;
       r.label = PNP.addLabel(r.name + '<small>' + r.sqft.toLocaleString() + ' sqft · ' + r.dims + '</small>', 'blabel', r.cx, r.y + 0.45, r.cz);
     });
+    // dimension strings with end ticks
+    function dimLine(x0, z0, x1, z1, tick) {
+      const line = makeLine([new THREE.Vector3(x0, 0.1, z0), new THREE.Vector3(x1, 0.1, z1)], 0x1B5FD0, false, 0.8);
+      bpGroup.add(line);
+      bp.dim.push(line);
+      const t1 = makeLine([
+        new THREE.Vector3(x0 - tick[0], 0.1, z0 - tick[1]), new THREE.Vector3(x0 + tick[0], 0.1, z0 + tick[1])
+      ], 0x1B5FD0, false, 0.8);
+      const t2 = makeLine([
+        new THREE.Vector3(x1 - tick[0], 0.1, z1 - tick[1]), new THREE.Vector3(x1 + tick[0], 0.1, z1 + tick[1])
+      ], 0x1B5FD0, false, 0.8);
+      bp.dim.push(t1); bp.dim.push(t2);
+      bpGroup.add(t1); bpGroup.add(t2);
+    }
+    dimLine(-12.3, -10.35, 12.3, -10.35, [0.22, 0.22]);
+    dimLine(-13.15, -9.3, -13.15, 9.3, [0.22, 0.22]);
     // dimension labels (HTML, projected)
-    bp.dimWidth = PNP.addLabel('24.0 m plot width', 'dlabel', 0, 0.4, -9.75);
-    bp.dimDepth = PNP.addLabel('18.0 m plot depth', 'dlabel', -12.8, 0.4, 0);
+    bp.dimWidth = PNP.addLabel('24.0 m plot width', 'dlabel', 0, 0.4, -10.9);
+    bp.dimDepth = PNP.addLabel('18.0 m plot depth', 'dlabel', -13.6, 0.4, 0);
     bp.dimArea = PNP.addLabel('Covered ≈ 1,900 sqft · illustrative', 'dlabel', 8.6, 0.4, 6.4);
+    bp.tbLabel = PNP.addLabel('<b>VILLA A-01</b> · GROUND + UPPER PLAN<small>Scale 1:100 · Demo drawing · assumptions apply</small>', 'tblabel', 9.8, 0.4, 9.15);
+    bp.nLabel = PNP.addLabel('<b>N</b> <span style="font-size:13px;">↑</span>', 'nlabel', 11.4, 0.4, -8.2);
     scene.add(bpGroup);
   })();
   PNP.bp = bp;
@@ -293,7 +413,9 @@
   const villaGroup = new THREE.Group();
   const phaseParts = [[], [], [], [], []]; // meshes per phase
   function part(phaseIdx, mesh) { mesh.userData.phase = phaseIdx; phaseParts[phaseIdx].push(mesh); villaGroup.add(mesh); return mesh; }
+  PNP.villaGroup = villaGroup;
 
+  const roofParts = []; // hidden during the Inside Tour
   (function buildVilla() {
     // ---- P0: foundation & ground structure ----
     part(0, box(12.7, 0.22, 9.7, M.concrete, 0, 0, 0, 'drop'));                       // foundation slab
@@ -302,7 +424,7 @@
     [[-6, -5.5], [-0.8, -0.35], [1.5, 1.95], [5.5, 6]].forEach(function (s) {
       part(0, box(s[1] - s[0], 3.15, 0.3, M.plaster, (s[0] + s[1]) / 2, 0.4, 4.35));
     });
-    part(0, box(12, 0.5, 0.3, M.plaster, 0, 2.65, 4.35));                             // front header
+    part(0, box(12, 0.5, 0.3, M.accent, 0, 2.65, 4.35));                              // front header — charcoal band
     part(0, box(12, 3.15, 0.3, M.plaster, 0, 0.4, -4.35));                            // back wall
     part(0, box(0.3, 3.15, 9, M.plaster, -5.85, 0.4, 0));                             // left wall
     part(0, box(0.3, 3.15, 9, M.plaster, 5.85, 0.4, 0));                              // right wall
@@ -311,12 +433,14 @@
     part(0, box(0.22, 3.15, 3.5, M.plasterIn, 1.65, 0.4, 0.65));
     part(0, box(3.4, 3.15, 0.22, M.plasterIn, -4.0, 0.4, 0.15));
     part(0, box(3.2, 3.15, 0.22, M.plasterIn, -0.3, 0.4, -1.15));
-    part(0, box(12, 0.25, 9, M.concrete, 0, 3.4, 0, 'drop'));                         // ground ceiling slab
+    const gCeil = part(0, box(12, 0.25, 9, M.concrete, 0, 3.4, 0, 'drop'));           // ground ceiling slab
+    roofParts.push(gCeil);
     // garage shell
     part(0, box(2.9, 3.0, 0.25, M.plaster, -7.85, 0.4, 0.7));                         // garage back
     part(0, box(0.25, 3.0, 3.6, M.plaster, -9.3, 0.4, 2.5));                          // garage left
     part(0, box(0.25, 3.0, 1.4, M.plaster, -6.4, 0.4, 1.35));                         // garage right (front open for door)
-    part(0, box(2.8, 0.25, 3.7, M.concrete, -7.85, 3.15, 2.45, 'drop'));              // garage roof
+    const gRoof = part(0, box(2.8, 0.25, 3.7, M.concrete, -7.85, 3.15, 2.45, 'drop'));// garage roof
+    roofParts.push(gRoof);
     part(0, box(0.22, 3.15, 4.15, M.plasterIn, 2.35, 0.4, 2.35));                     // stair partition
     // driveway + entry path (site works)
     part(0, box(3.6, 0.06, 4.2, M.drive, -11.0, 0, 2.4, 'drop'));
@@ -333,13 +457,15 @@
     part(1, box(0.3, 2.9, 8, M.upperWall, 4.85, 3.65, -0.55));                        // upper right
     part(1, box(0.22, 2.9, 7.3, M.plasterIn, -0.15, 3.65, -0.55));                    // upper partition 1
     part(1, box(9.3, 2.9, 0.22, M.plasterIn, 0, 3.65, -0.45));                        // upper partition 2
-    part(1, box(10.5, 0.35, 9.5, M.slabTop, 0, 6.55, -0.5, 'drop'));                   // roof slab
-    // parapet
-    part(1, box(10.5, 0.45, 0.16, M.upperWall, 0, 6.9, -5.15));
-    part(1, box(10.5, 0.45, 0.16, M.upperWall, 0, 6.9, 4.15));
-    part(1, box(0.16, 0.45, 9.3, M.upperWall, -5.15, 6.9, -0.5));
-    part(1, box(0.16, 0.45, 9.3, M.upperWall, 5.15, 6.9, -0.5));
-    // pergola posts over terrace (ground roof)
+    const rSlab = part(1, box(10.5, 0.35, 9.5, M.slabTop, 0, 6.55, -0.5, 'drop'));     // roof slab — dark
+    roofParts.push(rSlab);
+    // parapet — charcoal frame
+    const par1 = part(1, box(10.5, 0.45, 0.16, M.accent, 0, 6.9, -5.15));
+    const par2 = part(1, box(10.5, 0.45, 0.16, M.accent, 0, 6.9, 4.15));
+    const par3 = part(1, box(0.16, 0.45, 9.3, M.accent, -5.15, 6.9, -0.5));
+    const par4 = part(1, box(0.16, 0.45, 9.3, M.accent, 5.15, 6.9, -0.5));
+    roofParts.push(par1, par2, par3, par4);
+    // pergola posts over terrace
     [[1.9, 3.6], [5.5, 3.6], [1.9, 4.2], [5.5, 4.2]].forEach(function (p) {
       part(1, cyl(0.06, 0.06, 2.3, M.woodDark, p[0], 3.65, p[1], 10));
     });
@@ -349,13 +475,32 @@
     // ---- P2: finishes & cladding ----
     part(2, box(2.1, 2.9, 0.16, M.wood, -3.45, 3.65, 3.42));                          // wood slat panel upper front-left
     part(2, box(0.16, 2.9, 3.6, M.wood, 5.02, 3.65, -2.6));                           // wood accent upper right
-    part(2, box(4.2, 0.07, 0.9, M.wood, 3.7, 3.4, 3.95, 'drop'));                     // terrace decking
-    part(2, box(0.5, 3.3, 0.5, M.plaster, -6.15, 0.4, 3.9));                          // corner column accent
-    part(2, box(2.3, 0.14, 1.3, M.upperWall, 0.6, 2.95, 5.0, 'drop'));                // entry canopy
+    part(2, box(4.2, 0.07, 0.9, M.deckWood, 3.7, 3.4, 3.95, 'drop'));                 // terrace decking
+    part(2, box(0.5, 3.3, 0.5, M.wood, -6.15, 0.4, 3.9));                             // corner column — oak clad
+    part(2, box(2.3, 0.14, 1.3, M.woodDark, 0.6, 2.95, 5.0, 'drop'));                 // entry canopy — timber
     part(2, cyl(0.035, 0.035, 0.55, M.frame, 0.05, 2.4, 5.35, 8));                    // canopy rod 1
     part(2, cyl(0.035, 0.035, 0.55, M.frame, 1.25, 2.4, 5.35, 8));                    // canopy rod 2
-    part(2, box(12.3, 0.25, 0.16, M.upperWall, 0, 3.65, 4.42));                       // ground roof front parapet
-    part(2, box(0.16, 0.25, 9.3, M.upperWall, 6.07, 3.65, 0));                        // ground roof right parapet
+    const fp1 = part(2, box(12.3, 0.25, 0.16, M.accent, 0, 3.65, 4.42));              // ground roof front fascia
+    const fp2 = part(2, box(0.16, 0.25, 9.3, M.accent, 6.07, 3.65, 0));               // ground roof right fascia
+    roofParts.push(fp1, fp2);
+    // interior room floors — colour through the glass  [cx, cz, w, d, yBase, color]
+    const FLOORS = [
+      [ -3.15,  2.3, 5.1, 3.8, 0,     0xD9C6A0 ], [ -4.0, -2.15, 3.4, 4.1, 0, 0xC7A26C ],  // lounge, dining
+      [ -0.3,  -2.7, 3.2, 3.0, 0,     0xBFC9CF ], [  3.75, -2.05, 3.9, 4.3, 0, 0xC9A870 ], // kitchen, bedroom 2
+      [  2.85,  1.25, 2.1, 1.5, 0,   0xA9C4D8 ], [  0.7,  3.45, 1.8, 1.7, 0,   0xD6CBB4 ], // bath, foyer
+      [  4.0,   3.3, 3.4, 2.0, 0,    0xD6CBB4 ], [ -7.85, 2.5, 2.9, 3.6, 0,   0xB8BCC2 ],  // stair hall, garage
+      [ -2.5,  -2.05, 4.4, 4.3, 3.4, 0xC9A870 ], [  2.45, -2.4, 4.5, 3.6, 3.4, 0xC9A870 ], // master, bedroom 1
+      [  1.25,  0.65, 2.1, 1.7, 3.4, 0xA9C4D8 ], [ -3.6,  1.8, 2.2, 2.6, 3.4, 0xC7A26C ],  // bath up, study
+      [  3.15,  1.45, 3.1, 3.3, 3.4, 0xA9825C ]                                            // terrace deck
+    ];
+    FLOORS.forEach(function (f) {
+      const g = new THREE.PlaneGeometry(f[2], f[3]); g.rotateX(-Math.PI / 2);
+      const msh = new THREE.Mesh(g, mat(f[5], { roughness: 0.9 }));
+      msh.position.set(f[0], (f[4] > 0 ? 3.695 : 0.435) + 0.004, f[1]);
+      msh.userData.growMode = 'drop';
+      msh.receiveShadow = true;
+      part(2, msh);
+    });
 
     // ---- P3: windows, doors & fittings ----
     // ground front glass (3 panes)
@@ -371,10 +516,11 @@
     // front door (brand orange)
     part(3, box(0.95, 2.5, 0.12, M.doorOrange, 0.55, 0.4, 4.42));
     part(3, box(0.05, 0.3, 0.06, M.frame, 0.88, 1.5, 4.5));
-    // garage door + grooves
-    part(3, box(2.5, 2.35, 0.1, M.garageDoor, -7.85, 0.42, 4.22));
+    // garage door + grooves (hidden during Inside Tour = open car bay)
+    const gDoor = part(3, box(2.5, 2.35, 0.1, M.garageDoor, -7.85, 0.42, 4.22));
+    roofParts.push(gDoor);
     [0.8, 1.4, 2.0].forEach(function (y) {
-      part(3, box(2.4, 0.03, 0.05, M.frame, -7.85, y, 4.29));
+      roofParts.push(part(3, box(2.4, 0.03, 0.05, M.frame, -7.85, y, 4.29)));
     });
     // terrace glass railing
     part(3, box(4.2, 0.8, 0.05, M.glassRail, 3.7, 3.66, 4.4));
@@ -388,6 +534,10 @@
     floorHint.rotation.x = -Math.PI / 2; floorHint.position.set(0, 0.42, 0);
     floorHint.receiveShadow = true; floorHint.userData.growMode = 'drop';
     part(3, floorHint);
+    const floorHintUp = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 7.4), mat(0xD8CFC0));
+    floorHintUp.rotation.x = -Math.PI / 2; floorHintUp.position.set(0, 3.67, -0.5);
+    floorHintUp.receiveShadow = true; floorHintUp.userData.growMode = 'drop';
+    part(3, floorHintUp);
 
     // ---- P4: landscaping & handover ----
     function tree(x, z, s, leaf) {
@@ -407,6 +557,7 @@
     part(4, tree(11.4, -6.9, 1.3, M.leaf2));
     part(4, tree(8.9, 5.8, 0.95, M.leaf3));
     part(4, tree(-11.6, 6.6, 0.8, M.leaf2));
+    part(4, tree(11.2, 6.4, 1.0, M.leafDark));
     function bush(x, z, s, leaf) {
       const b = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), leaf);
       b.position.set(x, s * 0.8, z); b.castShadow = true; b.scale.y = 0.75;
@@ -416,16 +567,41 @@
     part(4, bush(-4.8, 5.5, 0.55, M.leaf1));
     part(4, bush(2.8, 5.6, 0.45, M.leaf3));
     part(4, bush(-2.4, 6.2, 0.4, M.leaf2));
-    // pool (right of house)
+    // front hedge along the street edge
+    for (let i = 0; i < 7; i++) {
+      part(4, box(1.7, 0.55, 0.5, M.hedge, -10.8 + i * 2.7, 0, 8.9, 'pop'));
+    }
+    // flower bed along the house front
+    part(4, box(11.4, 0.14, 0.7, M.soil, 0, 0, 4.95, 'drop'));
+    [[-5.0, 4.95, M.leafDark], [-3.4, 4.95, M.leaf2], [2.2, 4.95, M.leafDark], [4.3, 4.95, M.leaf1]].forEach(function (b) {
+      part(4, bush(b[0], b[1], 0.34, b[2]));
+    });
+    [[-4.3, 4.85, M.flowerO], [-2.9, 4.88, M.flowerW], [-1.6, 4.86, M.flowerR], [1.4, 4.87, M.flowerO], [3.1, 4.85, M.flowerW], [5.0, 4.86, M.flowerR]].forEach(function (f) {
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), f[2]);
+      fl.position.set(f[0], 0.22, f[1]); fl.userData.growMode = 'pop';
+      part(4, fl);
+    });
+    // pool (right of house) — coping + two-tone water + ladder
     part(4, box(4.4, 0.14, 5.4, M.poolDeck, 9.2, 0, -0.8, 'drop'));                   // deck
+    [[9.2, 1.35, 3.6, 0.18], [9.2, -2.95, 3.6, 0.18], [11.15, -0.8, 0.18, 3.6], [7.25, -0.8, 0.18, 3.6]].forEach(function (c) {
+      part(4, box(c[2], 0.1, c[3], M.coping, c[0], 0.12, c[1], 'drop'));
+    });
     part(4, box(3.4, 0.3, 4.4, M.frame, 9.2, 0.0, -0.8));                             // basin rim (dark)
     const water = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.2), M.water);
     water.rotation.x = -Math.PI / 2; water.position.set(9.2, 0.34, -0.8);
     water.userData.growMode = 'pop';
     part(4, water);
+    const waterLit = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 2.8), M.waterLit);
+    waterLit.rotation.x = -Math.PI / 2; waterLit.position.set(9.2, 0.345, -0.8);
+    waterLit.userData.growMode = 'pop';
+    part(4, waterLit);
+    [[7.55, -2.4], [7.55, -1.9]].forEach(function (p) {
+      part(4, cyl(0.025, 0.025, 0.6, M.frame, p[0], 0.12, p[1], 8));                  // pool ladder rails
+    });
     // loungers
     [[7.7, 2.4, 0.3], [10.8, 2.4, -0.3]].forEach(function (p) {
-      part(4, box(0.55, 0.1, 1.3, M.wood, p[0], 0.14, p[1]));
+      part(4, box(0.55, 0.1, 1.3, M.deckWood, p[0], 0.14, p[1]));
+      part(4, box(0.55, 0.3, 0.1, M.deckWood, p[0], 0.14, p[1] - (p[2] > 0 ? 0.6 : -0.6)));
     });
     // path lights
     [[-0.5, 5.4], [1.9, 5.4], [-0.5, 7.0]].forEach(function (p) {
@@ -435,6 +611,9 @@
       part(4, tip);
     });
     scene.add(villaGroup);
+    // soft contact shadows to ground the massing
+    scene.add(contactShadow(14.5, 11, 0.3, -0.5, 0.035, -0.3));
+    scene.add(contactShadow(5.0, 6.0, 0.16, 9.2, 0.045, -0.8));                       // pool deck
   })();
 
   /* ---------------- build progress API ---------------- */
@@ -470,6 +649,8 @@
   };
   PNP.PHASE_PART_COUNTS = phaseParts.map(function (a) { return a.length; });
   PNP.ALL_PARTS = phaseParts.reduce(function (s, a) { return s.concat(a); }, []);
+  PNP.roofParts = roofParts;
+  PNP.setRoofVisible = function (v) { roofParts.forEach(function (m) { m.visible = v; }); };
   // transparent glass/water shouldn't cast solid shadows; flat ground pieces shouldn't self-shadow
   const flatMats = [M.drive, M.path, M.poolDeck];
   PNP.ALL_PARTS.forEach(function (m) {
@@ -530,8 +711,8 @@
     renderer.setSize(w, h, false);
     // narrow viewports (embed mode): pull the blueprint camera back so the plan fits
     PNP.CAMS.blueprint = (w / h < 1.45)
-      ? { pos: [0.5, 18.0, 8.0], tgt: [0, 0, 0.8] }
-      : { pos: [0.5, 15.5, 6.0], tgt: [0, 0, 0.8] };
+      ? { pos: [0.5, 19.8, 9.2], tgt: [0, 0, 0.2] }
+      : { pos: [0.5, 17.6, 7.2], tgt: [0, 0, 0.2] };
   };
   window.addEventListener('resize', PNP.resize);
   PNP.resize();

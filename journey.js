@@ -1,7 +1,8 @@
 /* ============================================================
-   PLOT & PLAN — Live 3D/5D Prototype · journey.js
-   5-stage journey: Blueprint → Build 3D → Explore → 4D Time → 5D Cost
-   Plus: room cost popups, auto orbit tour, embed mode, keyboard nav.
+   PLOT & PLAN — Live 3D/5D Prototype · journey.js  (v2.0)
+   6-stage journey: Blueprint → Build 3D → Explore → 4D Time →
+   5D Cost (popup card) → Inside Tour (furnished walkthrough).
+   Plus: room cost popups, auto orbit tour, embed mode, keys.
    ============================================================ */
 (function () {
   'use strict';
@@ -18,7 +19,8 @@
     siTitle: $('siTitle'), siHint: $('siHint'),
     timelinePanel: $('timelinePanel'), phaseSlider: $('phaseSlider'), tlMonth: $('tlMonth'),
     tlPlay: $('tlPlay'), phaseChips: $('phaseChips'),
-    costPanel: $('costPanel'), cpTotal: $('cpTotal'), cpRate: $('cpRate'), cpRows: $('cpRows'),
+    costModal: $('costModal'), costCard: $('costCard'), costClose: $('costClose'),
+    costReopen: $('costReopen'), cpTotal: $('cpTotal'), cpRate: $('cpRate'), cpRows: $('cpRows'),
     landing: $('landing'), startBtn: $('startBtn'), canvas: $('c')
   };
 
@@ -29,9 +31,9 @@
   const STAGES = [
     {
       key: 'blueprint', title: 'Stage 1 · The Blueprint',
-      hint: 'A residential floor plan draws itself in real time',
+      hint: 'An architect-grade floor plan draws itself in real time',
       next: 'Build in 3D →',
-      hud: ['1 · BLUEPRINT · 2D', 'A real 2D floor plan', 'Rooms, areas and the 24 × 18 m plot draw themselves — the exact plan that is about to become a live 3D model.']
+      hud: ['1 · BLUEPRINT · 2D', 'A real 2D floor plan', 'Walls, room fills, furniture symbols and dimensions draw themselves on a full drawing sheet — the exact plan that is about to become a live 3D model.']
     },
     {
       key: 'build', title: 'Stage 2 · Blueprint → 3D',
@@ -53,9 +55,15 @@
     },
     {
       key: 'cost5d', title: 'Stage 5 · 5D — Cost',
-      hint: 'Budget accrues as time advances — drag the timeline again',
+      hint: 'Budget accrues live — summary card pops up, close it anytime',
+      next: 'Inside the House →',
+      hud: ['5 · COST · 5D BUDGET', 'The 5th dimension: cost', 'Cost is joined to the model — as time advances, the committed budget grows. The summary card pops up; close it to explore the model freely.']
+    },
+    {
+      key: 'tour', title: 'Stage 6 · Inside Tour',
+      hint: 'Walk in — every room fully furnished, roof off for the view',
       next: 'Replay Journey ↺',
-      hud: ['5 · COST · 5D BUDGET', 'The 5th dimension: cost', 'Cost is joined to the model — as time advances, the committed budget grows. Drag the timeline and watch it build up.']
+      hud: ['6 · INSIDE TOUR · WALKTHROUGH', 'Step inside your future home', 'Fly through every room — lounge, kitchen, bedrooms, baths, stair, terrace, lawn and poolside. Drag to look around, pick rooms below.']
     }
   ];
 
@@ -86,15 +94,17 @@
 
   /* ================= STAGE 0 · BLUEPRINT ================= */
   const bp = PNP.bp;
-  const bpLines = [bp.plotOutline, bp.outerLine, bp.upperOutline, bp.garageOutline].concat(bp.rooms);
+  const bpLines = [bp.plotOutline, bp.outerLine, bp.upperOutline, bp.garageOutline, bp.doorArc]
+    .concat(bp.sheetLines).concat(bp.dim).concat(bp.rooms).concat(bp.furn);
+  const bpMeshes = bp.walls2d.concat(bp.glass2d);
   function resetBlueprint() {
     bpLines.forEach(function (l) { l.geometry.setDrawRange(0, 0); });
     bp.tints.forEach(function (t) { t.material.opacity = 0; });
     bp.grid.material.opacity = 0;
+    bp.paper.material.opacity = 1;
+    bpMeshes.forEach(function (m) { m.material.opacity = 1; });
     PNP.ROOMS.forEach(function (r) { PNP.setLabelVisible(r.label, false); });
-    PNP.setLabelVisible(bp.dimWidth, false);
-    PNP.setLabelVisible(bp.dimDepth, false);
-    PNP.setLabelVisible(bp.dimArea, false);
+    [bp.dimWidth, bp.dimDepth, bp.dimArea, bp.tbLabel, bp.nLabel].forEach(function (l) { PNP.setLabelVisible(l, false); });
     bpGroupVisible(true);
   }
   function bpGroupVisible(v) { bp.grid.parent.visible = v; }
@@ -110,63 +120,79 @@
   function playBlueprint() {
     killBpAnims();
     resetBlueprint();
-    // grid fades in
+    // sheet + grid fade in
     bpAnims.push(PNP.tween({ dur: 700, update: function (k) { bp.grid.material.opacity = 0.4 * k; } }));
+    // sheet border + title block
+    bp.sheetLines.forEach(function (l, i) { drawLine(l, 400, 150 + i * 130); });
     // plot outline
-    drawLine(bp.plotOutline, 700, 150);
+    drawLine(bp.plotOutline, 700, 500);
+    // wall poché fades in as a block
+    bpAnims.push(PNP.tween({
+      dur: 800, delay: 950, ease: EASE.oCubic,
+      update: function (k) { bpMeshes.forEach(function (m) { m.material.opacity = k; }); }
+    }));
+    drawLine(bp.doorArc, 350, 1500);
     // room lines + tints staggered
     bp.rooms.forEach(function (line, i) {
-      const d = 500 + i * 170;
-      drawLine(line, 340, d);
+      const d = 1400 + i * 130;
+      drawLine(line, 300, d);
       bpAnims.push(PNP.tween({
-        dur: 400, delay: d + 120, ease: EASE.oCubic,
-        update: function (k) { bp.tints[i].material.opacity = 0.10 * k; }
+        dur: 400, delay: d + 100, ease: EASE.oCubic,
+        update: function (k) { bp.tints[i].material.opacity = (PNP.ROOMS[i].y > 0 ? 0.16 : 0.3) * k; }
       }));
     });
-    const afterRooms = 500 + bp.rooms.length * 170 + 250;
+    // furniture plan symbols
+    bp.furn.forEach(function (line, i) {
+      drawLine(line, 220, 1500 + bp.rooms.length * 130 + i * 26);
+    });
+    const afterRooms = 1500 + bp.rooms.length * 130 + 300;
     drawLine(bp.outerLine, 500, afterRooms);
-    drawLine(bp.garageOutline, 400, afterRooms + 300);
-    drawLine(bp.upperOutline, 600, afterRooms + 550);
+    drawLine(bp.garageOutline, 400, afterRooms + 250);
+    drawLine(bp.upperOutline, 600, afterRooms + 500);
     // labels
     PNP.ROOMS.forEach(function (r, i) {
       bpAnims.push(PNP.tween({
-        dur: 10, delay: afterRooms + 900 + i * 90,
+        dur: 10, delay: afterRooms + 850 + i * 80,
         update: function () {}, done: function () { PNP.setLabelVisible(r.label, true); }
       }));
     });
-    bpAnims.push(PNP.tween({ dur: 10, delay: afterRooms + 900 + PNP.ROOMS.length * 90 + 200, update: function () {}, done: function () {
+    bpAnims.push(PNP.tween({ dur: 10, delay: afterRooms + 850 + PNP.ROOMS.length * 80 + 250, update: function () {}, done: function () {
       PNP.setLabelVisible(bp.dimWidth, true);
       PNP.setLabelVisible(bp.dimDepth, true);
       PNP.setLabelVisible(bp.dimArea, true);
+      PNP.setLabelVisible(bp.tbLabel, true);
+      PNP.setLabelVisible(bp.nLabel, true);
     } }));
   }
   function fadeBlueprintTo(opLine, opTint, opGrid, dur) {
     killBpAnims();
     const starts = bpLines.map(function (l) { return l.material.opacity; });
+    const meshStarts = bpMeshes.map(function (m) { return m.material.opacity; });
     const tintStarts = bp.tints.map(function (t) { return t.material.opacity; });
     const gridStart = bp.grid.material.opacity;
+    const paperStart = bp.paper.material.opacity;
     PNP.tween({
       dur: dur, ease: EASE.oCubic,
       update: function (k) {
         bpLines.forEach(function (l, i) { l.material.opacity = starts[i] + (opLine - starts[i]) * k; });
+        bpMeshes.forEach(function (m, i) { m.material.opacity = meshStarts[i] + (opLine - meshStarts[i]) * k; });
         bp.tints.forEach(function (t, i) { t.material.opacity = tintStarts[i] + (opTint - tintStarts[i]) * k; });
         bp.grid.material.opacity = gridStart + (opGrid - gridStart) * k;
+        bp.paper.material.opacity = paperStart * (1 - k);
       }
     });
     PNP.ROOMS.forEach(function (r) { PNP.setLabelVisible(r.label, false); });
-    PNP.setLabelVisible(bp.dimWidth, false);
-    PNP.setLabelVisible(bp.dimDepth, false);
-    PNP.setLabelVisible(bp.dimArea, false);
+    [bp.dimWidth, bp.dimDepth, bp.dimArea, bp.tbLabel, bp.nLabel].forEach(function (l) { PNP.setLabelVisible(l, false); });
   }
   // fully-drawn blueprint, labels hidden (used by stage 1 before the build)
   function showFullBlueprint() {
     bpLines.forEach(function (l) { l.geometry.setDrawRange(0, l.geometry.attributes.position.count); });
-    bp.tints.forEach(function (t) { t.material.opacity = 0.10; });
+    bp.tints.forEach(function (t, i) { t.material.opacity = PNP.ROOMS[i].y > 0 ? 0.16 : 0.3; });
     bp.grid.material.opacity = 0.4;
+    bp.paper.material.opacity = 1;
+    bpMeshes.forEach(function (m) { m.material.opacity = 0.96; });
     PNP.ROOMS.forEach(function (r) { PNP.setLabelVisible(r.label, false); });
-    PNP.setLabelVisible(bp.dimWidth, false);
-    PNP.setLabelVisible(bp.dimDepth, false);
-    PNP.setLabelVisible(bp.dimArea, false);
+    [bp.dimWidth, bp.dimDepth, bp.dimArea, bp.tbLabel, bp.nLabel].forEach(function (l) { PNP.setLabelVisible(l, false); });
     bpGroupVisible(true);
   }
 
@@ -179,6 +205,7 @@
   function playBuild(thenAutoNext) {
     killBuild();
     PNP.setAllPhases(0);
+    PNP.setFurnishings(0);
     let delay = 500;
     PNP.PHASE_PART_COUNTS.forEach(function (count, pi) {
       const dur = 750 + count * 95;
@@ -189,6 +216,14 @@
             update: function (k) { PNP.setPhaseProgress(pi, k); }
           });
           buildTimers.push({ tw: tw });
+          // furnishings pop in with the fittings phase
+          if (pi === 3) {
+            const ftw = PNP.tween({
+              dur: dur * 0.85, delay: dur * 0.25, ease: EASE.oCubic,
+              update: function (k) { PNP.setFurnishings(k); }
+            });
+            buildTimers.push({ tw: ftw });
+          }
         }, delay)
       });
       delay += dur * 0.72; // phases overlap for flow
@@ -269,13 +304,16 @@
     S.sliderG = g;
     const month = g * PNP.MONTHS;
     let committed = 0;
+    let fittingsLocal = 0;
     PNP.PHASES.forEach(function (p, i) {
       const local = Math.max(0, Math.min(1, (month - p.m0) / (p.m1 - p.m0)));
       PNP.setPhaseProgress(i, local);
       committed += p.cost * local;
       chipEls[i].className = 'phase-chip' + (local >= 1 ? ' done' : local > 0 ? ' now' : '');
       rowEls[i].fill.style.width = (local * 100).toFixed(1) + '%';
+      if (i === 3) fittingsLocal = local;
     });
+    PNP.setFurnishings(fittingsLocal);
     S.committed = committed;
     els.tlMonth.textContent = 'Month ' + (month).toFixed(1) + ' of ' + PNP.MONTHS;
     els.phaseSlider.style.background = 'linear-gradient(90deg,#2176F0 0%,#2176F0 ' + (g * 100) + '%,#DFE9F5 ' + (g * 100) + '%)';
@@ -329,6 +367,26 @@
     });
   });
 
+  /* ================= 5D COST POPUP CARD ================= */
+  let costModalOpen = false;
+  function openCostModal() {
+    costModalOpen = true;
+    els.costModal.classList.add('show');
+    els.costCard.classList.add('show');
+    els.costReopen.classList.remove('show');
+  }
+  function closeCostModal() {
+    costModalOpen = false;
+    els.costModal.classList.remove('show');
+    els.costCard.classList.remove('show');
+    if (S.stage === 4) els.costReopen.classList.add('show');
+  }
+  els.costClose.addEventListener('click', closeCostModal);
+  els.costReopen.addEventListener('click', openCostModal);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && costModalOpen) closeCostModal();
+  });
+
   /* ================= AUTO ORBIT TOUR ================= */
   let tourT = 0, lastNow = 0;
   function startTour() {
@@ -364,14 +422,13 @@
   let autoNextTimer = null;
   function hideBpLabels() {
     PNP.ROOMS.forEach(function (r) { PNP.setLabelVisible(r.label, false); });
-    PNP.setLabelVisible(bp.dimWidth, false);
-    PNP.setLabelVisible(bp.dimDepth, false);
-    PNP.setLabelVisible(bp.dimArea, false);
+    [bp.dimWidth, bp.dimDepth, bp.dimArea, bp.tbLabel, bp.nLabel].forEach(function (l) { PNP.setLabelVisible(l, false); });
   }
   function goStage(i) {
     if (autoNextTimer) { clearTimeout(autoNextTimer); autoNextTimer = null; }
     if (S.tourOn) stopTour();
     if (S.playing) stopPlay();
+    if (S.stage === 5 && i !== 5) PNP.tour.exit();
     closePopup();
     killBuild();
     killBpAnims();
@@ -385,14 +442,15 @@
     els.backBtn.style.visibility = i === 0 ? 'hidden' : 'visible';
     els.tourBtn.style.display = (i >= 2 && i <= 4) ? 'inline-flex' : 'none';
     els.timelinePanel.classList.toggle('hidden', !(i === 3 || i === 4));
-    els.costPanel.classList.toggle('hidden', i !== 4);
-    document.getElementById('footerNote').style.display = (i === 3 || i === 4) ? 'none' : '';
+    document.getElementById('footerNote').style.display = (i >= 3) ? 'none' : '';
+    if (i !== 4) { els.costModal.classList.remove('show'); els.costCard.classList.remove('show'); els.costReopen.classList.remove('show'); costModalOpen = false; }
     if (i >= 2) hideBpLabels();
     showHud(def.hud);
 
     if (i === 0) {
       PNP.controls.enabled = false;
       PNP.setAllPhases(0);
+      PNP.setFurnishings(0);
       flyTo('blueprint', 1300);
       playBlueprint();
     } else if (i === 1) {
@@ -404,14 +462,16 @@
     } else if (i === 2) {
       bpGroupVisible(false);
       PNP.setAllPhases(1);
+      PNP.setFurnishings(1);
       flyTo('hero', 1100);
     } else if (i === 3) {
       bpGroupVisible(false);
       PNP.setAllPhases(1);
+      PNP.setFurnishings(1);
       // dramatic reset: finished house dissolves back to foundation, then the timeline owns it
       const tw = PNP.tween({
         dur: 900, ease: EASE.oCubic,
-        update: function (k) { PNP.setAllPhases(1 - k); },
+        update: function (k) { PNP.setAllPhases(1 - k); PNP.setFurnishings(1 - k); },
         done: function () { S.sliderG = 0; els.phaseSlider.value = 0; applyBuild(0); }
       });
       buildTimers.push({ tw: tw });
@@ -423,6 +483,12 @@
       if (S.sliderG < 0.02) { S.sliderG = 1; els.phaseSlider.value = 1000; }
       applyBuild(S.sliderG);
       flyTo('fiveD', 1500);
+      setTimeout(function () { if (S.stage === 4 && !costModalOpen) openCostModal(); }, 1100);
+    } else if (i === 5) {
+      bpGroupVisible(false);
+      PNP.setAllPhases(1);
+      PNP.setFurnishings(1);
+      PNP.tour.enter();
     }
   }
   PNP.goStage = goStage;
@@ -430,7 +496,7 @@
   /* ---------------- navigation wiring ---------------- */
   els.nextBtn.addEventListener('click', function () {
     if (S.stage === -1) { startDemo(); return; }
-    if (S.stage >= 4) { goStage(0); return; }
+    if (S.stage >= 5) { goStage(0); return; }
     goStage(S.stage + 1);
   });
   els.backBtn.addEventListener('click', function () {
@@ -444,9 +510,9 @@
     });
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowRight') { if (S.stage === -1) startDemo(); else goStage(Math.min(4, S.stage + 1)); }
+    if (e.key === 'ArrowRight') { if (S.stage === -1) startDemo(); else goStage(Math.min(5, S.stage + 1)); }
     else if (e.key === 'ArrowLeft') { if (S.stage > 0) goStage(S.stage - 1); }
-    else if (e.key >= '1' && e.key <= '5') { if (S.stage === -1) startDemo(); goStage(parseInt(e.key, 10) - 1); }
+    else if (e.key >= '1' && e.key <= '6') { if (S.stage === -1) startDemo(); goStage(parseInt(e.key, 10) - 1); }
   });
 
   /* ---------------- landing / embed ---------------- */

@@ -182,22 +182,37 @@ body{
   box-shadow:0 6px 14px -6px rgba(33,118,240,.6);transition:all .2s;}
 .tl-play:hover{transform:translateY(-1px);}
 
-/* ---------- 5D cost panel ---------- */
-#costPanel{
-  position:absolute;z-index:35;right:16px;top:14px;width:272px;
-  background:rgba(255,255,255,.94);backdrop-filter:blur(10px);
-  border:1px solid var(--line);border-radius:16px;padding:14px 16px;
-  box-shadow:var(--shadow-card);transition:opacity .4s, transform .4s;
+/* ---------- 5D cost popup card ---------- */
+#costModal{
+  position:absolute;inset:0;z-index:48;pointer-events:none;
+  background:rgba(22,58,103,.24);backdrop-filter:blur(3px);
+  opacity:0;transition:opacity .45s ease;
 }
-#costPanel.hidden{opacity:0;transform:translateX(12px);pointer-events:none;}
-#costPanel .cp-kick{font-size:9px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--blue-text);
+#costModal.show{opacity:1;}
+#costCard{
+  position:absolute;z-index:55;left:50%;top:50%;width:min(420px,92vw);
+  transform:translate(-50%,-46%) scale(.94);opacity:0;pointer-events:none;
+  background:rgba(255,255,255,.97);backdrop-filter:blur(14px);
+  border:1px solid var(--line);border-radius:22px;padding:20px 24px 18px;
+  box-shadow:0 34px 80px -22px rgba(22,58,103,.5);
+  transition:opacity .45s cubic-bezier(.2,.9,.3,1.1), transform .45s cubic-bezier(.2,.9,.3,1.1);
+  overflow:hidden;
+}
+#costCard:before{content:'';position:absolute;left:0;right:0;top:0;height:4px;
+  background:linear-gradient(90deg,var(--blue),var(--teal),var(--orange));}
+#costCard.show{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1);}
+#costCard .cp-close{position:absolute;top:13px;right:13px;border:none;background:var(--near-white);
+  width:28px;height:28px;border-radius:99px;color:var(--gray-text);font-size:12px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:all .2s;z-index:2;}
+#costCard .cp-close:hover{background:var(--orange-bg);color:var(--orange);transform:rotate(90deg);}
+#costCard .cp-kick{font-size:9px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--blue-text);
   display:flex;align-items:center;gap:7px;}
-#costPanel .cp-kick .bar{width:18px;height:3px;border-radius:99px;background:var(--blue);}
-#costPanel h3{margin:5px 0 2px;font-size:14.5px;font-weight:800;}
-#costPanel .cp-total{font-size:24px;font-weight:800;letter-spacing:-.01em;color:var(--ink);
-  padding:9px 0 2px;font-variant-numeric:tabular-nums;}
-#costPanel .cp-total small{font-size:11px;font-weight:700;color:var(--gray-muted);}
-.cp-rate{font-size:10px;font-weight:700;color:var(--teal);background:var(--teal-bg);
+#costCard .cp-kick .bar{width:18px;height:3px;border-radius:99px;background:var(--blue);}
+#costCard h3{margin:5px 0 2px;font-size:16px;font-weight:800;}
+#costCard .cp-total{font-size:30px;font-weight:800;letter-spacing:-.01em;color:var(--ink);
+  padding:8px 0 2px;font-variant-numeric:tabular-nums;}
+#costCard .cp-total small{font-size:12px;font-weight:700;color:var(--gray-muted);}
+.cp-rate{font-size:10.5px;font-weight:700;color:var(--teal);background:var(--teal-bg);
   border-radius:7px;padding:4px 9px;display:inline-block;margin-bottom:10px;}
 .cp-row{margin:8px 0 0;}
 .cp-row .t{display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:var(--gray-text);margin-bottom:3px;}
@@ -207,6 +222,81 @@ body{
   background:linear-gradient(90deg,#2176F0,#7FB6F8);transition:width .35s ease;}
 .cp-note{margin-top:11px;font-size:8.8px;line-height:1.5;color:var(--gray-muted);
   border-top:1px dashed var(--line);padding-top:8px;}
+/* reopen chip */
+#costReopen{
+  position:absolute;z-index:46;right:16px;bottom:16px;
+  display:flex;align-items:center;gap:8px;border:none;cursor:pointer;font-family:inherit;
+  background:linear-gradient(135deg,#2176F0,#1B5FD0);color:#fff;
+  font-size:12px;font-weight:800;padding:11px 18px;border-radius:9999px;
+  box-shadow:0 12px 26px -8px rgba(33,118,240,.65);
+  opacity:0;transform:translateY(10px);pointer-events:none;transition:all .35s ease;
+}
+#costReopen.show{opacity:1;transform:none;pointer-events:auto;}
+#costReopen:hover{transform:translateY(-2px);}
+
+/* ---------- Inside Tour chip bar ---------- */
+#tourBar{
+  position:absolute;z-index:38;left:50%;bottom:14px;transform:translateX(-50%);
+  width:min(760px,94vw);
+  background:rgba(255,255,255,.94);backdrop-filter:blur(10px);
+  border:1px solid var(--line);border-radius:16px;padding:10px 14px;
+  box-shadow:var(--shadow-card);
+  transition:opacity .4s, transform .4s;
+}
+#tourBar.hidden{opacity:0;transform:translateX(-50%) translateY(14px);pointer-events:none;}
+.tb-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.tb-head .lbl{font-size:9.5px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--orange);
+  display:flex;align-items:center;gap:7px;}
+.tb-head .hint{font-size:9px;font-weight:600;color:var(--gray-muted);}
+.tb-nav{display:flex;gap:6px;}
+.tb-nav button{border:1px solid var(--line);background:#fff;color:var(--gray-text);
+  width:26px;height:26px;border-radius:99px;font-size:12px;cursor:pointer;line-height:1;
+  display:flex;align-items:center;justify-content:center;transition:all .2s;}
+.tb-nav button:hover{border-color:var(--orange);color:var(--orange);background:var(--orange-bg);}
+#tourChips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin;}
+#tourChips::-webkit-scrollbar{height:4px;}
+#tourChips::-webkit-scrollbar-thumb{background:var(--beige-2);border-radius:99px;}
+.tchip{
+  flex-shrink:0;display:flex;align-items:center;gap:6px;border:1px solid var(--line-soft);
+  background:var(--near-white);border-radius:9999px;padding:6px 12px;
+  font-family:inherit;font-size:10.5px;font-weight:700;color:var(--gray-text);
+  cursor:pointer;transition:all .22s ease;white-space:nowrap;
+}
+.tchip i{width:7px;height:7px;border-radius:99px;background:var(--blue);flex-shrink:0;}
+.tchip i.up{background:var(--teal);}
+.tchip i.out{background:var(--leaf,#6BA15C);background:#6BA15C;}
+.tchip:hover{border-color:var(--orange);color:var(--orange);background:var(--orange-bg);}
+.tchip.active{background:var(--orange);border-color:var(--orange);color:#fff;box-shadow:0 6px 14px -6px rgba(194,85,8,.6);}
+.tchip.active i{background:rgba(255,255,255,.85);}
+
+/* room arrival tag */
+#tourTag{
+  position:absolute;z-index:44;left:50%;top:16px;transform:translate(-50%,-8px);
+  background:rgba(255,255,255,.95);backdrop-filter:blur(8px);
+  border:1px solid var(--line);border-radius:14px;padding:9px 18px;
+  box-shadow:var(--shadow-card);text-align:center;
+  opacity:0;transition:opacity .4s, transform .4s;pointer-events:none;
+}
+#tourTag.show{opacity:1;transform:translate(-50%,0);}
+#tourTag b{font-size:14px;font-weight:800;color:var(--ink);display:block;}
+#tourTag span{font-size:9.5px;font-weight:600;color:var(--gray-muted);letter-spacing:.04em;}
+
+/* blueprint sheet labels */
+.tblabel{
+  position:absolute;transform:translate(-50%,-50%);
+  font-size:10.5px;font-weight:800;color:var(--ink);text-align:left;line-height:1.35;
+  background:rgba(255,255,255,.92);border:1.5px solid var(--ink);
+  border-radius:6px;padding:6px 12px;white-space:nowrap;
+  opacity:0;transition:opacity .4s;
+}
+.tblabel small{display:block;font-size:8px;font-weight:600;color:var(--gray-muted);letter-spacing:.04em;}
+.nlabel{
+  position:absolute;transform:translate(-50%,-50%);
+  font-size:12px;font-weight:800;color:var(--ink);
+  background:rgba(255,255,255,.9);border:1.5px solid var(--ink);border-radius:99px;
+  width:30px;height:30px;display:flex;align-items:center;justify-content:center;gap:2px;
+  opacity:0;transition:opacity .4s;
+}
 
 /* ---------- Landing overlay ---------- */
 #landing{
@@ -266,8 +356,13 @@ body.embed #stageInfo .t{font-size:11.5px;}
 body.embed #stageInfo .h{display:none;}
 body.embed #footerNote{display:none;}
 body.embed #timelinePanel{width:min(560px,94vw);padding:9px 13px 8px;bottom:10px;}
-body.embed #costPanel{width:225px;padding:10px 13px;right:10px;top:10px;}
-body.embed #costPanel .cp-total{font-size:19px;}
+body.embed #costCard{width:min(340px,94vw);padding:14px 18px 13px;}
+body.embed #costCard .cp-total{font-size:23px;}
+body.embed #costReopen{right:10px;bottom:10px;padding:8px 14px;font-size:11px;}
+body.embed #tourBar{width:min(700px,95vw);padding:7px 10px;bottom:10px;}
+body.embed .tchip{padding:4px 9px;font-size:9.5px;}
+body.embed #tourTag{padding:6px 13px;top:10px;}
+body.embed #tourTag b{font-size:12px;}
 body.embed #roomPopup{width:196px;}
 body.embed #footerNote{display:none;}
 </style>
@@ -298,10 +393,11 @@ body.embed #footerNote{display:none;}
       <button class="stage-pill" data-stage="2"><span class="n">3</span><span class="pl-text">Explore</span></button>
       <button class="stage-pill" data-stage="3"><span class="n">4</span><span class="pl-text">4D Time</span></button>
       <button class="stage-pill" data-stage="4"><span class="n">5</span><span class="pl-text">5D Cost</span></button>
+      <button class="stage-pill" data-stage="5"><span class="n">6</span><span class="pl-text">Inside Tour</span></button>
     </div>
 
     <div style="display:flex;align-items:center;gap:10px;">
-      <span style="font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--gray-muted);" id="verTag">v1.0 · WebGL</span>
+      <span style="font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--gray-muted);" id="verTag">v2.0 · WebGL</span>
     </div>
   </header>
 
@@ -341,15 +437,31 @@ body.embed #footerNote{display:none;}
       <div id="phaseChips"></div>
     </div>
 
-    <!-- 5D cost -->
-    <div id="costPanel" class="hidden">
+    <!-- 5D cost popup card -->
+    <div id="costModal"></div>
+    <div id="costCard">
+      <button class="cp-close" id="costClose">✕</button>
       <div class="cp-kick"><span class="bar"></span>5D · INDICATIVE BUDGET</div>
       <h3>Cost joined to time</h3>
       <div class="cp-total">PKR <span id="cpTotal">0</span></div>
       <div class="cp-rate" id="cpRate">≈ 0% of budget committed</div>
       <div id="cpRows"></div>
-      <div class="cp-note">Demo figures only — assumption: ≈2,450 sqft covered area at an indicative ≈PKR 3,200/sqft construction rate. Not a quotation.</div>
+      <div class="cp-note">Demo figures only — assumption: ≈1,900 sqft covered area at an indicative ≈PKR 3,400/sqft construction rate. Not a quotation.</div>
     </div>
+    <button id="costReopen">◈ &nbsp;Show 5D Budget</button>
+
+    <!-- Inside Tour chip bar -->
+    <div id="tourBar" class="hidden">
+      <div class="tb-head">
+        <div class="lbl"><span style="width:16px;height:3px;border-radius:99px;background:var(--orange);display:inline-block;"></span>6 · INSIDE TOUR — PICK A ROOM</div>
+        <div class="tb-nav">
+          <button id="tourPrev" title="Previous room">←</button>
+          <button id="tourNext" title="Next room">→</button>
+        </div>
+      </div>
+      <div id="tourChips"></div>
+    </div>
+    <div id="tourTag"><b>Lounge</b><span>310 sqft</span></div>
 
     <!-- footer note -->
     <div id="footerNote">Demo prototype by Team PLOT &amp; PLAN — Faisal Arslan Khan · Abdullah Naeem · Abaid Ullah Asif &nbsp;·&nbsp; All figures are illustrative assumptions</div>
@@ -364,6 +476,7 @@ body.embed #footerNote{display:none;}
           <span class="land-feat">2D → 3D Geometry</span>
           <span class="land-feat">4D · Time</span>
           <span class="land-feat">5D · Cost</span>
+          <span class="land-feat">Inside Tour · Furnished</span>
         </div>
         <button class="btn btn-primary" id="startBtn" style="font-size:14.5px;padding:14px 30px;">▶ &nbsp;Start Live Demo</button>
         <div class="land-hint">Best experienced fullscreen · drag to orbit · click rooms for costs</div>
@@ -396,6 +509,8 @@ body.embed #footerNote{display:none;}
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
 <script src="scene.js"></script>
+<script src="furniture.js"></script>
+<script src="tour.js"></script>
 <script src="journey.js"></script>
 </body>
 </html>
