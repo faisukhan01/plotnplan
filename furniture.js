@@ -1,6 +1,8 @@
 /* ============================================================
-   PLOT & PLAN — Live 3D/5D Prototype · furniture.js  (v2.0)
+   PLOT & PLAN — Live 3D/5D Prototype · furniture.js  (v2.3)
    Procedural furniture builders + per-room furnished layouts.
+   Realistic warm-neutral material palette, wood-grain and
+   rug canvas textures, wall art, bath fittings.
    - Builds 3D furniture groups inside the villa (visible
      through the glass, appear with the "fittings" phase)
    - Draws matching 2D plan symbols on the blueprint
@@ -12,45 +14,84 @@
   const M = PNP.MATS;
   if (!M || !PNP.ROOMS || !PNP.villaGroup || !PNP.addBlueprintSymbol) return;
 
-  /* ---------------- furniture material kit ---------------- */
+  /* ---------------- furniture material kit — warm realistic neutrals ---------------- */
   function mat(color, opt) {
     return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.9, metalness: 0.02 }, opt || {}));
   }
+  // oak wood-grain canvas texture for table tops & frames
+  const woodMap = (function () {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#B08A5C'; c.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 46; i++) {
+      c.strokeStyle = 'rgba(88,58,28,' + (0.10 + Math.random() * 0.14).toFixed(2) + ')';
+      c.lineWidth = 0.8 + Math.random() * 1.8;
+      const y = Math.random() * 256, amp = 2 + Math.random() * 5;
+      c.beginPath(); c.moveTo(-4, y);
+      c.bezierCurveTo(64, y + amp * (Math.random() - 0.5), 192, y + amp * (Math.random() - 0.5), 260, y + amp * (Math.random() - 0.5));
+      c.stroke();
+    }
+    for (let i = 0; i < 160; i++) { c.fillStyle = 'rgba(255,225,190,.05)'; c.fillRect(Math.random() * 256, Math.random() * 256, 2.2, 1.1); }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    return t;
+  })();
+  // patterned rug canvas textures
+  function rugTex(base, border) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    const c = cv.getContext('2d');
+    c.fillStyle = base; c.fillRect(0, 0, 256, 256);
+    c.globalAlpha = 0.06; c.strokeStyle = '#3B3123'; c.lineWidth = 1;
+    for (let i = 0; i <= 256; i += 18) {
+      c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 256); c.stroke();
+      c.beginPath(); c.moveTo(0, i); c.lineTo(256, i); c.stroke();
+    }
+    c.globalAlpha = 1;
+    c.strokeStyle = border; c.lineWidth = 10; c.strokeRect(14, 14, 228, 228);
+    c.lineWidth = 3; c.strokeRect(30, 30, 196, 196);
+    const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
+    return t;
+  }
+  const RUGS = {
+    mist:  new THREE.MeshStandardMaterial({ map: rugTex('#C9BFAE', '#8A7B62'), roughness: 1 }),
+    sand:  new THREE.MeshStandardMaterial({ map: rugTex('#D8C9AA', '#A8956F'), roughness: 1 }),
+    cream: new THREE.MeshStandardMaterial({ map: rugTex('#E6DDC9', '#B3A488'), roughness: 1 })
+  };
   const F = {
-    woodMid:   mat(0x9A6B3F, { roughness: 0.72 }),
-    woodLight: mat(0xC9A36B, { roughness: 0.78 }),
-    woodDark:  mat(0x6E4E2E, { roughness: 0.75 }),
-    fabricBlue:mat(0x44618A, { roughness: 0.95 }),
-    fabricNavy:mat(0x33506F, { roughness: 0.95 }),
-    fabricGrey:mat(0x8C97A6, { roughness: 0.95 }),
-    cushion:   mat(0xD9E2EE, { roughness: 0.95 }),
-    throwO:    mat(0xD97A2B, { roughness: 0.95 }),
-    throwT:    mat(0x2E9C7C, { roughness: 0.95 }),
-    linenW:    mat(0xF2F0E9, { roughness: 0.95 }),
-    blanket:   mat(0x3E7C8C, { roughness: 0.95 }),
-    blanketT:  mat(0x2E8C6B, { roughness: 0.95 }),
+    woodMid:   mat(0xA9835C, { roughness: 0.7 }),               // warm oak
+    woodLight: mat(0xC7A97E, { roughness: 0.76 }),
+    woodDark:  mat(0x7A5C3E, { roughness: 0.72 }),              // walnut
+    woodTop:   mat(0xffffff, { map: woodMap, roughness: 0.55 }),// textured oak top
+    fabricBlue:mat(0xB2A794, { roughness: 0.96 }),              // greige boucle sofa
+    fabricNavy:mat(0x8F8474, { roughness: 0.96 }),              // deeper greige arms/back
+    fabricGrey:mat(0x9AA0A8, { roughness: 0.96 }),
+    cushion:   mat(0xEFE9DD, { roughness: 0.96 }),
+    throwO:    mat(0xB4683C, { roughness: 0.96 }),              // muted terracotta
+    throwT:    mat(0x6E8B74, { roughness: 0.96 }),              // sage
+    linenW:    mat(0xF1EEE6, { roughness: 0.96 }),
+    blanket:   mat(0x7E93A6, { roughness: 0.96 }),              // dusty blue
+    blanketT:  mat(0x8FA08B, { roughness: 0.96 }),              // sage grey
     porcelain: mat(0xF4F6F8, { roughness: 0.28, metalness: 0.04 }),
     chrome:    mat(0xB9C1CC, { roughness: 0.3, metalness: 0.75 }),
     black:     mat(0x2A2F36, { roughness: 0.6 }),
     screen:    mat(0x10151C, { roughness: 0.25, metalness: 0.3 }),
-    counter:   mat(0xE8E4DA, { roughness: 0.5 }),
-    counterTop:mat(0x35404E, { roughness: 0.4 }),
-    tile:      mat(0x9FB6C4, { roughness: 0.4 }),
+    counter:   mat(0xEBE7DE, { roughness: 0.55 }),
+    counterTop:mat(0x3C4654, { roughness: 0.42 }),
+    tile:      mat(0xB9C7D0, { roughness: 0.4 }),
     mirror:    mat(0xCFE4F2, { roughness: 0.08, metalness: 0.6 }),
-    rugBlue:   mat(0x9FB6D6, { roughness: 1 }),
-    rugSand:   mat(0xD9B98A, { roughness: 1 }),
-    rugCream:  mat(0xE3DCC9, { roughness: 1 }),
-    pot:       mat(0xB0603A, { roughness: 0.85 }),
-    potW:      mat(0xE8E2D5, { roughness: 0.85 }),
+    rugBlue:   mat(0xC6BBA6, { roughness: 1 }),                 // legacy sand tone
+    rugSand:   mat(0xD8C9AA, { roughness: 1 }),
+    rugCream:  mat(0xE6DDC9, { roughness: 1 }),
+    pot:       mat(0x9C6B4A, { roughness: 0.9 }),
+    potW:      mat(0xE8E2D5, { roughness: 0.9 }),
     leaf:      M.leaf2, leafBig: M.leaf1, leafDark: M.leafDark,
-    carBody:   mat(0x394452, { roughness: 0.35, metalness: 0.5 }),
+    carBody:   mat(0x3A4450, { roughness: 0.4, metalness: 0.55 }),
     carGlass:  mat(0x20262E, { roughness: 0.15, metalness: 0.6 }),
-    book1:     mat(0xC25508, { roughness: 0.8 }),
-    book2:     mat(0x2176F0, { roughness: 0.8 }),
-    book3:     mat(0x0C8F6B, { roughness: 0.8 }),
-    book4:     mat(0xE3DCC9, { roughness: 0.8 }),
+    book1:     mat(0x8C5A3C, { roughness: 0.8 }),
+    book2:     mat(0x4A6B8A, { roughness: 0.8 }),
+    book3:     mat(0x5C7355, { roughness: 0.8 }),
+    book4:     mat(0xD9D2C2, { roughness: 0.8 }),
     lampShade: mat(0xFFF2C8, { emissive: 0xFFD98A, emissiveIntensity: 0.55, roughness: 0.9 }),
-    steel:     mat(0x8A94A2, { roughness: 0.45, metalness: 0.6 })
+    steel:     mat(0x9AA2AC, { roughness: 0.42, metalness: 0.6 })
   };
 
   /* ---------------- tiny builders (origin at floor centre) ---------------- */
@@ -76,7 +117,11 @@
   }
 
   const BUILD = {
-    rug: function (g, o) { bx(g, o[0], 0.025, o[1], o[2] || F.rugBlue, 0, 0.005, 0); },
+    rug: function (g, o) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(o[0], o[1]), RUGS[o[2]] || RUGS.mist);
+      m.rotation.x = -Math.PI / 2; m.position.y = 0.022;
+      m.receiveShadow = true; g.add(m);
+    },
     sofa: function (g, len) {
       const L = len || 2.3;
       bx(g, L, 0.42, 0.92, F.fabricBlue, 0, 0.1, 0);            // base
@@ -99,7 +144,7 @@
       bx(g, 0.36, 0.28, 0.28, F.throwT, 0.1, 0.62, -0.16, 0.4);
     },
     coffeeTable: function (g) {
-      bx(g, 1.15, 0.06, 0.62, F.woodMid, 0, 0.34, 0);
+      bx(g, 1.15, 0.06, 0.62, F.woodTop, 0, 0.34, 0);
       [[-0.5, -0.24], [0.5, -0.24], [-0.5, 0.24], [0.5, 0.24]].forEach(function (p) {
         bx(g, 0.07, 0.34, 0.07, F.woodDark, p[0], 0, p[1]);
       });
@@ -127,7 +172,7 @@
       sp(g, 0.18 * s, F.leafDark, -0.12 * s, 0.75 * s, -0.06 * s, 1.15);
     },
     diningTable: function (g) {
-      bx(g, 1.9, 0.07, 1.05, F.woodMid, 0, 0.68, 0);
+      bx(g, 1.9, 0.07, 1.05, F.woodTop, 0, 0.68, 0);
       [[-0.82, -0.4], [0.82, -0.4], [-0.82, 0.4], [0.82, 0.4]].forEach(function (p) {
         bx(g, 0.09, 0.68, 0.09, F.woodDark, p[0], 0, p[1]);
       });
@@ -144,7 +189,7 @@
       });
     },
     sideboard: function (g) {
-      bx(g, 1.8, 0.72, 0.45, F.woodMid, 0, 0.08, 0);
+      bx(g, 1.8, 0.72, 0.45, F.woodTop, 0, 0.08, 0);
       bx(g, 0.02, 0.5, 0.02, F.chrome, -0.4, 0.44, -0.24);
       bx(g, 0.02, 0.5, 0.02, F.chrome, 0.4, 0.44, -0.24);
       cy(g, 0.11, 0.28, F.potW, -0.55, 0.8, 0, 10);
@@ -181,7 +226,7 @@
     bed: function (g, o) {
       const W = (o && o[0]) || 1.6, L = (o && o[1]) || 2.1;
       const blanket = (o && o[2]) || F.blanket;
-      bx(g, W, 0.28, L, F.woodMid, 0, 0.06, 0);                 // frame
+      bx(g, W, 0.28, L, F.woodTop, 0, 0.06, 0);                 // frame
       bx(g, W + 0.12, 0.9, 0.09, F.woodDark, 0, 0, -L / 2);     // headboard
       bx(g, W - 0.1, 0.22, L - 0.14, F.linenW, 0, 0.34, 0);     // mattress
       bx(g, W - 0.06, 0.16, L * 0.55, blanket, 0, 0.5, L * 0.2);
@@ -190,7 +235,7 @@
       bx(g, 0.4, 0.1, 0.24, F.throwO, 0, 0.66, -0.1, 0.25);
     },
     sideTable: function (g) {
-      bx(g, 0.48, 0.42, 0.42, F.woodMid, 0, 0.06, 0);
+      bx(g, 0.48, 0.42, 0.42, F.woodTop, 0, 0.06, 0);
       cy(g, 0.07, 0.16, F.lampShade, 0, 0.48, 0, 10);
     },
     wardrobe: function (g, w) {
@@ -201,7 +246,7 @@
       bx(g, 0.06, 1.9, 0.03, F.woodDark, 0, 0.2, 0.3);
     },
     desk: function (g) {
-      bx(g, 1.35, 0.06, 0.6, F.woodMid, 0, 0.68, 0);
+      bx(g, 1.35, 0.06, 0.6, F.woodTop, 0, 0.68, 0);
       [[-0.6, -0.24], [0.6, -0.24]].forEach(function (p) {
         bx(g, 0.05, 0.68, 0.5, F.woodDark, p[0], 0, p[1]);
       });
@@ -238,7 +283,7 @@
     stairs: function (g) {
       const steps = 8, rise = 0.4, run = 0.42;
       for (let i = 0; i < steps; i++) {
-        bx(g, 0.92, rise * (i + 1), run, F.woodMid, 0, 0, 3.68 - i * run);
+        bx(g, 0.92, rise * (i + 1), run, F.woodTop, 0, 0, 3.68 - i * run);
       }
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 3.5), F.woodDark);
       rail.position.set(0.42, 2.5, 2.32);
@@ -287,7 +332,7 @@
       });
     },
     console: function (g) {
-      bx(g, 1.0, 0.05, 0.32, F.woodMid, 0, 0.72, 0);
+      bx(g, 1.0, 0.05, 0.32, F.woodTop, 0, 0.72, 0);
       [[-0.42, -0.1], [0.42, -0.1]].forEach(function (p) {
         bx(g, 0.06, 0.72, 0.28, F.black, p[0], 0, p[1]);
       });
@@ -319,6 +364,26 @@
         sp(g, 0.13, [F.leaf, F.leafBig, F.leafDark][i % 3], x, 0.52, 0, 1.15);
         sp(g, 0.055, [F.flowerO, F.flowerW, F.flowerR][i % 3], x + 0.06, 0.62, 0.04);
       }
+    },
+    art: function (g, o) {
+      const W = (o && o[0]) || 0.95, H = (o && o[1]) || 0.65;
+      bx(g, W + 0.09, H + 0.09, 0.05, F.woodDark, 0, 1.1, 0);   // frame
+      bx(g, W, H, 0.02, F.book4, 0, 1.1, 0.026);                // canvas
+      bx(g, W * 0.44, H * 0.34, 0.012, F.book2, -W * 0.18, 1.1 + H * 0.14, 0.042);
+      bx(g, W * 0.3, H * 0.46, 0.012, F.throwT, W * 0.2, 1.1 - H * 0.1, 0.042);
+      bx(g, W * 0.2, H * 0.2, 0.012, F.throwO, -W * 0.28, 1.1 - H * 0.26, 0.042);
+    },
+    towel: function (g) {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 8), F.chrome);
+      bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.12, 0); bar.castShadow = true; g.add(bar);
+      bx(g, 0.34, 0.42, 0.05, F.linenW, -0.05, 0.68, 0.01);
+      bx(g, 0.3, 0.34, 0.04, F.cushion, 0.12, 0.72, 0.02);
+    },
+    counterProps: function (g) {
+      bx(g, 0.34, 0.03, 0.24, F.woodDark, 0, 0.98, 0, 0.3);     // cutting board
+      cy(g, 0.09, 0.12, F.porcelain, -0.35, 0.98, 0.05, 12);    // bowl
+      bx(g, 0.16, 0.22, 0.12, F.steel, 0.4, 0.98, -0.05);       // kettle
+      cy(g, 0.05, 0.03, F.black, 0.4, 1.2, -0.05, 10);          // kettle lid
     }
   };
 
@@ -340,10 +405,11 @@
   const LAYOUT = [
     // 0 Lounge
     { items: [
-      ['rug', -3.6, 1.7, 0, [3.4, 2.7, F.rugBlue]],
+      ['rug', -3.6, 1.7, 0, [3.4, 2.7, 'mist']],
       ['sofa', -5.05, 1.7, 90, 2.4], ['armchair', -2.6, 1.7, -105],
       ['coffeeTable', -3.7, 1.7, 0], ['tv', -0.92, 1.7, -90],
-      ['floorLamp', -5.25, 0.8, 0], ['plant', -1.05, 3.9, 0, 1.1]
+      ['floorLamp', -5.25, 0.8, 0], ['plant', -1.05, 3.9, 0, 1.1],
+      ['art', -5.66, 2.9, 90, [0.95, 0.65]]
     ] },
     // 1 Dining
     { items: [
@@ -351,32 +417,35 @@
       ['chair', -4.45, -2.85, 180], ['chair', -3.55, -2.85, 180],
       ['chair', -4.45, -1.45, 0], ['chair', -3.55, -1.45, 0],
       ['chair', -4.95, -2.15, 90], ['chair', -3.05, -2.15, -90],
-      ['sideboard', -4.7, -3.92, 0], ['plant', -2.62, -0.5, 0, 0.95], ['pendant', -4.0, -2.15, 0]
+      ['sideboard', -4.7, -3.92, 0], ['plant', -2.62, -0.5, 0, 0.95], ['pendant', -4.0, -2.15, 0],
+      ['art', -4.0, -4.12, 0, [1.05, 0.7]]
     ] },
     // 2 Kitchen
     { items: [
       ['counter', -0.3, -3.88, 0, 3.0],
       ['counter', 0.98, -2.35, 90, 2.1],
       ['upperCabinets', -0.5, -3.98, 0, 2.6],
-      ['fridge', -1.52, -3.72, 0], ['pendant', -0.3, -2.35, 0]
+      ['fridge', -1.52, -3.72, 0], ['pendant', -0.3, -2.35, 0],
+      ['counterProps', -0.5, -3.8, 0]
     ] },
     // 3 Bedroom 2
     { items: [
-      ['rug', 3.5, -1.9, 0, [2.6, 2.0, F.rugSand]],
+      ['rug', 3.5, -1.9, 0, [2.6, 2.0, 'sand']],
       ['bed', 4.5, -2.0, -90, [1.5, 2.05, F.blanketT]],
       ['sideTable', 4.5, -0.82, -90], ['sideTable', 4.5, -3.2, -90],
       ['wardrobe', 3.0, -3.95, 180, 2.2], ['desk', 2.12, -0.75, 90],
-      ['plant', 2.05, -3.75, 0, 0.95]
+      ['plant', 2.05, -3.75, 0, 0.95], ['art', 1.75, -4.12, 0, [0.85, 0.6]]
     ] },
     // 4 Bath (ground)
     { items: [
       ['toilet', 3.6, 1.68, -90], ['sinkUnit', 2.85, 1.72, 180],
-      ['shower', 3.35, 0.98, 0]
+      ['shower', 3.35, 0.98, 0], ['towel', 1.95, 0.75, 180],
+      ['rug', 2.6, 1.35, 0, [0.75, 0.5, 'cream']]
     ] },
     // 5 Foyer
     { items: [
       ['console', 1.32, 3.35, -90], ['doormat', 0.55, 4.0, 0],
-      ['plant', -0.02, 2.9, 0, 0.85]
+      ['plant', -0.02, 2.9, 0, 0.85], ['art', 1.5, 3.35, -90, [0.7, 0.55]]
     ] },
     // 6 Stair Hall
     { items: [
@@ -390,16 +459,16 @@
     ] },
     // 8 Master Suite
     { items: [
-      ['rug', -2.4, -2.0, 0, [3.0, 2.4, F.rugCream]],
+      ['rug', -2.4, -2.0, 0, [3.0, 2.4, 'cream']],
       ['bed', -3.65, -2.0, 90, [1.8, 2.15, F.blanket]],
       ['sideTable', -3.65, -0.8, 90], ['sideTable', -3.65, -3.25, 90],
       ['wardrobe', -1.35, -3.95, 180, 2.3],
       ['armchair', -0.85, -3.45, -125], ['floorLamp', -4.35, -3.7, 0],
-      ['plant', -0.72, -0.5, 0, 1.0]
+      ['plant', -0.72, -0.5, 0, 1.0], ['art', -3.65, -4.12, 0, [1.1, 0.7]]
     ] },
     // 9 Bedroom 1
     { items: [
-      ['rug', 2.5, -2.2, 0, [2.7, 2.0, F.rugBlue]],
+      ['rug', 2.5, -2.2, 0, [2.7, 2.0, 'mist']],
       ['bed', 2.5, -3.3, 0, [1.6, 2.1, F.blanketT]],
       ['sideTable', 1.55, -3.85, 0], ['sideTable', 3.45, -3.85, 0],
       ['wardrobe', 4.5, -1.7, 90, 2.0], ['desk', 0.62, -1.05, 90],
@@ -408,17 +477,17 @@
     // 10 Bath (upper)
     { items: [
       ['toilet', 2.0, 1.05, -90], ['sinkUnit', 0.8, 1.24, 180],
-      ['shower', 1.85, 0.2, 0]
+      ['shower', 1.85, 0.2, 0], ['towel', 2.22, 0.55, -90]
     ] },
     // 11 Study / Dress
     { items: [
       ['desk', -3.6, 2.72, 180], ['chair', -3.6, 2.05, 180],
       ['bookshelf', -2.78, 1.5, -90, 1.7], ['wardrobe', -4.42, 1.3, 90, 1.9],
-      ['plant', -4.4, 2.75, 0, 0.9]
+      ['plant', -4.4, 2.75, 0, 0.9], ['art', -3.6, 3.04, 180, [0.9, 0.6]]
     ] },
     // 12 Terrace / Balcony (outdoor)
     { items: [
-      ['rug', 2.95, 1.95, 0, [2.3, 1.7, F.rugSand]],
+      ['rug', 2.95, 1.95, 0, [2.3, 1.7, 'sand']],
       ['outdoorChair', 2.4, 1.45, 180], ['outdoorChair', 3.5, 1.45, 180],
       ['roundTable', 2.95, 2.2, 0],
       ['planter', 4.42, 0.7, 90, 2.0], ['planter', 4.42, 2.9, 90, 1.4]

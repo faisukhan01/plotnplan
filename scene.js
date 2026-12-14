@@ -1,8 +1,9 @@
 /* ============================================================
-   PLOT & PLAN — Live 3D/5D Prototype · scene.js  (v2.0)
-   Three.js scene: architect-style drawable 2D blueprint,
-   realistic procedural modern villa (materials, furnished
-   interiors, landscaping), room hitboxes, tween engine.
+   PLOT & PLAN — Live 3D/5D Prototype · scene.js  (v2.3)
+   Three.js scene: architect-style drawable 2D blueprint with
+   annotated callouts, realistic procedural modern villa
+   (textured lawn & pavers, layered landscaping, furnished
+   interiors), room hitboxes, tween engine.
    Built with Three.js r128 (UMD) — works offline / file://
    ============================================================ */
 (function () {
@@ -155,7 +156,7 @@
     plinth:    mat(0xECE7DC),
     grass:     mat(0x79AC5E, { roughness: 1 }),
     grassLit:  mat(0x8ABA6C, { roughness: 1 }),
-    hedge:     mat(0x55823F, { roughness: 1 }),
+    hedge:     mat(0x4E7C3B, { roughness: 1, flatShading: true }),
     soil:      mat(0x6B5136, { roughness: 1 }),
     drive:     mat(0xC7CDD5, { roughness: 1 }),
     path:      mat(0xE7DFCE, { roughness: 1 }),
@@ -172,11 +173,11 @@
     waterLit:  mat(0x66C8E2, { transparent: true, opacity: 0.45, roughness: 0.2, metalness: 0.1 }),
     poolDeck:  mat(0xEDE7DB, { roughness: 1 }),
     coping:    mat(0xF4F1E8, { roughness: 0.9 }),
-    trunk:     mat(0x8A6B4F, { roughness: 1 }),
-    leaf1:     mat(0x7FB069, { roughness: 1 }),
-    leaf2:     mat(0x6BA15C, { roughness: 1 }),
-    leaf3:     mat(0x8FBF73, { roughness: 1 }),
-    leafDark:  mat(0x4F7A45, { roughness: 1 }),
+    trunk:     mat(0x6D543E, { roughness: 1 }),
+    leaf1:     mat(0x6FA254, { roughness: 1, flatShading: true }),
+    leaf2:     mat(0x5E9148, { roughness: 1, flatShading: true }),
+    leaf3:     mat(0x83B468, { roughness: 1, flatShading: true }),
+    leafDark:  mat(0x47703E, { roughness: 1, flatShading: true }),
     flowerO:   mat(0xE07B39, { roughness: 0.8 }),
     flowerW:   mat(0xF3EFE4, { roughness: 0.8 }),
     flowerR:   mat(0xC74A4A, { roughness: 0.8 }),
@@ -203,6 +204,51 @@
     msh.renderOrder = 1;
     return msh;
   }
+
+  /* ---------------- procedural canvas textures (realism kit) ---------------- */
+  function makeTex(w, h, fn, rx, ry) {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    fn(cv.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx || 1, ry || 1);
+    t.anisotropy = 8;
+    return t;
+  }
+  // mown-lawn: alternating stripes + speckle noise
+  const grassTex = makeTex(512, 512, function (ctx, w, h) {
+    ctx.fillStyle = '#6E9E52'; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 8; i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.055)' : 'rgba(18,42,10,.085)';
+      ctx.fillRect(0, i * 64, w, 64);
+    }
+    for (let i = 0; i < 2600; i++) {
+      ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(20,45,10,.09)';
+      ctx.fillRect(Math.random() * w, Math.random() * h, 1.6, 2.6);
+    }
+  }, 5, 4);
+  // concrete pavers with grout joints (driveway)
+  const paverTex = makeTex(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#9AA2AC'; ctx.fillRect(0, 0, w, h);
+    const n = 4, s = w / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const v = 200 + Math.round(Math.random() * 22);
+      ctx.fillStyle = 'rgb(' + v + ',' + (v + 3) + ',' + (v + 8) + ')';
+      ctx.fillRect(i * s + 1.5, j * s + 1.5, s - 3, s - 3);
+    }
+  }, 2, 2);
+  // stone stepping path
+  const pathTex = makeTex(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#E4DCC8'; ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 42) { ctx.fillStyle = 'rgba(120,105,80,.35)'; ctx.fillRect(0, y, w, 2.5); }
+    for (let i = 0; i < 900; i++) { ctx.fillStyle = 'rgba(120,105,80,.09)'; ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  }, 1, 2);
+  // timber decking planks (terrace)
+  const deckTex = makeTex(256, 256, function (ctx, w, h) {
+    ctx.fillStyle = '#B08550'; ctx.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 24) { ctx.fillStyle = 'rgba(60,35,10,.28)'; ctx.fillRect(0, y, w, 2); }
+    for (let i = 0; i < 700; i++) { ctx.fillStyle = 'rgba(255,230,200,.05)'; ctx.fillRect(Math.random() * w, Math.random() * h, 3, 1.4); }
+  }, 3, 3);
 
   /* ---------------- geometry helpers (origin at bottom) ---------------- */
   function box(w, h, d, material, x, y, z, mode) {
@@ -232,12 +278,11 @@
   const lawn = box(24.6, 0.1, 18.6, M.grass, 0, -0.08, 0);
   lawn.castShadow = false; lawn.receiveShadow = true;
   baseGroup.add(lawn);
-  // two-tone grass patches for a richer lawn
-  [[-9.5, -5.5, 6.5, 4.2], [3.5, -6.8, 8.5, 3.4], [-10.6, 3.4, 4.6, 3.0], [6.5, 5.6, 7.0, 3.2]].forEach(function (p) {
-    const patch = new THREE.Mesh(new THREE.PlaneGeometry(p[2], p[3]), M.grassLit);
-    patch.rotation.x = -Math.PI / 2; patch.position.set(p[0], 0.025, p[1]);
-    patch.receiveShadow = true; baseGroup.add(patch);
-  });
+  // striped-mown lawn skin for a realistic lawn
+  const lawnSkin = new THREE.Mesh(new THREE.PlaneGeometry(24.4, 18.4),
+    new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
+  lawnSkin.rotation.x = -Math.PI / 2; lawnSkin.position.y = 0.028;
+  lawnSkin.receiveShadow = true; baseGroup.add(lawnSkin);
   scene.add(baseGroup);
 
   /* ---------------- labels ---------------- */
@@ -381,7 +426,6 @@
       hi.position.set(r.cx, r.y + 0.09, r.cz);
       hi.visible = false;
       bp.highlights.push(hi); hiGroup.add(hi);
-      r.label = PNP.addLabel(r.name + '<small>' + r.sqft.toLocaleString() + ' sqft · ' + r.dims + '</small>', 'blabel', r.cx, r.y + 0.45, r.cz);
     });
     // dimension strings with end ticks
     function dimLine(x0, z0, x1, z1, tick) {
@@ -397,17 +441,54 @@
       bp.dim.push(t1); bp.dim.push(t2);
       bpGroup.add(t1); bpGroup.add(t2);
     }
-    dimLine(-12.3, -10.35, 12.3, -10.35, [0.22, 0.22]);
+    dimLine(-12.3, 8.6, 12.3, 8.6, [0.22, 0.22]);
     dimLine(-13.15, -9.3, -13.15, 9.3, [0.22, 0.22]);
     // dimension labels (HTML, projected)
-    bp.dimWidth = PNP.addLabel('24.0 m plot width', 'dlabel', 0, 0.4, -10.9);
-    bp.dimDepth = PNP.addLabel('18.0 m plot depth', 'dlabel', -13.6, 0.4, 0);
+    bp.dimWidth = PNP.addLabel('24.0 m plot width', 'dlabel', -8.0, 0.4, 7.6);
+    bp.dimDepth = PNP.addLabel('18.0 m plot depth', 'dlabel', -13.6, 0.4, -5.8);
     bp.dimArea = PNP.addLabel('Covered ≈ 1,900 sqft · illustrative', 'dlabel', 8.6, 0.4, 6.4);
     bp.tbLabel = PNP.addLabel('<b>VILLA A-01</b> · GROUND + UPPER PLAN<small>Scale 1:100 · Demo drawing · assumptions apply</small>', 'tblabel', 9.8, 0.4, 9.15);
     bp.nLabel = PNP.addLabel('<b>N</b> <span style="font-size:13px;">↑</span>', 'nlabel', 11.4, 0.4, -8.2);
     scene.add(bpGroup);
   })();
   PNP.bp = bp;
+
+  /* ---------------- blueprint room callouts — labels OUTSIDE the plan ---------------- */
+  const callouts = { shown: false, items: [] };
+  (function initCallouts() {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('id', 'bpLeader');
+    labelLayer.appendChild(svg);
+    ROOMS.forEach(function (r) {
+      const el = document.createElement('div');
+      el.className = 'blabel';
+      el.innerHTML = '<b>' + r.name + '</b><small>' + r.sqft.toLocaleString() + ' sqft · ' + r.dims + '</small>';
+      labelLayer.appendChild(el);
+      const ln = document.createElementNS(NS, 'line');
+      ln.setAttribute('stroke', '#1B5FD0');
+      ln.setAttribute('stroke-width', '1');
+      svg.appendChild(ln);
+      const dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('r', '2.2');
+      dot.setAttribute('fill', '#1B5FD0');
+      svg.appendChild(dot);
+      callouts.items.push({ r: r, el: el, ln: ln, dot: dot, sx: 0, sy: 0, reveal: 0, on: false });
+    });
+    PNP.setBpLabels = function (shown) {
+      callouts.shown = shown;
+      if (shown) {
+        const t = performance.now();
+        callouts.items.forEach(function (it, i) { it.reveal = t + 350 + i * 55; it.on = false; });
+      } else {
+        callouts.items.forEach(function (it) {
+          it.on = false; it.el.classList.remove('on');
+          it.ln.style.opacity = 0; it.dot.style.opacity = 0;
+        });
+      }
+    };
+    PNP.setBpLabels(false);
+  })();
 
   /* ---------------- villa (phased build) ---------------- */
   const villaGroup = new THREE.Group();
@@ -442,9 +523,19 @@
     const gRoof = part(0, box(2.8, 0.25, 3.7, M.concrete, -7.85, 3.15, 2.45, 'drop'));// garage roof
     roofParts.push(gRoof);
     part(0, box(0.22, 3.15, 4.15, M.plasterIn, 2.35, 0.4, 2.35));                     // stair partition
-    // driveway + entry path (site works)
+    // driveway + entry path (site works) with textured skins
     part(0, box(3.6, 0.06, 4.2, M.drive, -11.0, 0, 2.4, 'drop'));
     part(0, box(2.0, 0.06, 2.4, M.path, 0.7, 0, 5.8, 'drop'));
+    const driveSkin = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 4.1),
+      new THREE.MeshStandardMaterial({ map: paverTex, roughness: 1 }));
+    driveSkin.rotation.x = -Math.PI / 2; driveSkin.position.set(-11.0, 0.075, 2.4);
+    driveSkin.receiveShadow = true; driveSkin.userData.growMode = 'drop';
+    part(0, driveSkin);
+    const pathSkin = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.3),
+      new THREE.MeshStandardMaterial({ map: pathTex, roughness: 1 }));
+    pathSkin.rotation.x = -Math.PI / 2; pathSkin.position.set(0.7, 0.075, 5.8);
+    pathSkin.receiveShadow = true; pathSkin.userData.growMode = 'drop';
+    part(0, pathSkin);
 
     // ---- P1: envelope & roofing ----
     // upper floor (x -5..5, z -4.5..3.4, y 3.4..6.3)
@@ -501,6 +592,12 @@
       msh.receiveShadow = true;
       part(2, msh);
     });
+    // timber decking skin on the terrace floor
+    const deckSkin = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.3),
+      new THREE.MeshStandardMaterial({ map: deckTex, roughness: 1 }));
+    deckSkin.rotation.x = -Math.PI / 2; deckSkin.position.set(3.15, 3.705, 1.45);
+    deckSkin.receiveShadow = true; deckSkin.userData.growMode = 'drop';
+    part(2, deckSkin);
 
     // ---- P3: windows, doors & fittings ----
     // ground front glass (3 panes)
@@ -540,24 +637,32 @@
     part(3, floorHintUp);
 
     // ---- P4: landscaping & handover ----
-    function tree(x, z, s, leaf) {
+    // layered low-poly trees: tapered trunk + clustered flat-shaded canopy
+    function tree(x, z, s, leafA, leafB) {
       const g = new THREE.Group();
-      const t = cyl(0.09 * s, 0.13 * s, 1.0 * s, M.trunk, 0, 0, 0, 10);
-      g.add(t);
-      const c1 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85 * s, 0), leaf);
-      c1.position.set(0, 1.5 * s, 0); c1.castShadow = true;
-      const c2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.6 * s, 0), leaf);
-      c2.position.set(0.3 * s, 2.0 * s, 0.15 * s); c2.castShadow = true;
-      g.add(c1); g.add(c2);
+      g.add(cyl(0.055 * s, 0.12 * s, 1.15 * s, M.trunk, 0, 0, 0, 8));
+      const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.78 * s, 0), leafA);
+      c1.position.set(0, 1.58 * s, 0); c1.scale.set(1, 0.88, 1); c1.castShadow = true;
+      const c2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 * s, 0), leafB);
+      c2.position.set(0.36 * s, 2.0 * s, 0.2 * s); c2.castShadow = true;
+      const c3 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4 * s, 0), leafB);
+      c3.position.set(-0.32 * s, 1.82 * s, -0.18 * s); c3.castShadow = true;
+      g.add(c1); g.add(c2); g.add(c3);
+      g.rotation.y = (x * 13.7 + z * 7.3) % Math.PI;
       g.position.set(x, 0, z);
       g.userData.growMode = 'pop';
       return g;
     }
-    part(4, tree(-11.3, -6.6, 1.15, M.leaf1));
-    part(4, tree(11.4, -6.9, 1.3, M.leaf2));
-    part(4, tree(8.9, 5.8, 0.95, M.leaf3));
-    part(4, tree(-11.6, 6.6, 0.8, M.leaf2));
-    part(4, tree(11.2, 6.4, 1.0, M.leafDark));
+    part(4, tree(-11.3, -6.6, 1.2, M.leaf1, M.leafDark));
+    part(4, tree(11.4, -6.9, 1.35, M.leaf2, M.leaf1));
+    part(4, tree(8.9, 5.8, 0.95, M.leaf3, M.leaf1));
+    part(4, tree(-11.6, 6.6, 0.85, M.leaf2, M.leafDark));
+    part(4, tree(11.2, 6.4, 1.05, M.leafDark, M.leaf2));
+    part(4, tree(-11.4, -2.2, 0.9, M.leaf1, M.leaf3));
+    part(4, tree(11.3, 2.6, 0.95, M.leaf2, M.leaf3));
+    part(4, tree(5.6, -7.3, 0.9, M.leaf3, M.leafDark));
+    part(4, tree(-4.0, -7.4, 1.0, M.leaf2, M.leaf1));
+    part(4, tree(0.4, -7.5, 0.85, M.leaf1, M.leaf2));
     function bush(x, z, s, leaf) {
       const b = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), leaf);
       b.position.set(x, s * 0.8, z); b.castShadow = true; b.scale.y = 0.75;
@@ -567,9 +672,15 @@
     part(4, bush(-4.8, 5.5, 0.55, M.leaf1));
     part(4, bush(2.8, 5.6, 0.45, M.leaf3));
     part(4, bush(-2.4, 6.2, 0.4, M.leaf2));
-    // front hedge along the street edge
-    for (let i = 0; i < 7; i++) {
-      part(4, box(1.7, 0.55, 0.5, M.hedge, -10.8 + i * 2.7, 0, 8.9, 'pop'));
+    // front hedge — rounded clipped shrubs along the street edge
+    for (let i = 0; i < 9; i++) {
+      const s = 0.4 + ((i * 37) % 10) / 55;
+      const b = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), M.hedge);
+      b.position.set(-11.6 + i * 2.9, 0.22, 8.9);
+      b.scale.set(1.35, 0.72, 0.95); b.rotation.y = i * 0.7;
+      b.castShadow = true; b.receiveShadow = true;
+      b.userData.growMode = 'pop';
+      part(4, b);
     }
     // flower bed along the house front
     part(4, box(11.4, 0.14, 0.7, M.soil, 0, 0, 4.95, 'drop'));
@@ -720,6 +831,59 @@
   /* ---------------- frame loop ---------------- */
   const onFrameHooks = [];
   PNP.onFrame = function (fn) { onFrameHooks.push(fn); };
+
+  /* blueprint callout layout — runs every frame while stage 1 labels are shown */
+  PNP.onFrame(function () {
+    if (!callouts.shown) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const now = performance.now();
+    const C = PNP.project(0, 0.1, 0.2);
+    const k1 = PNP.project(-12.3, 0.1, -9.3), k2 = PNP.project(12.3, 0.1, -9.3),
+          k3 = PNP.project(12.3, 0.1, 9.3), k4 = PNP.project(-12.3, 0.1, 9.3);
+    const px0 = Math.min(k1.x, k2.x, k3.x, k4.x), px1 = Math.max(k1.x, k2.x, k3.x, k4.x);
+    const py0 = Math.min(k1.y, k2.y, k3.y, k4.y), py1 = Math.max(k1.y, k2.y, k3.y, k4.y);
+    let colL = Math.max(178, px0 - 16), colR = Math.min(w - 178, px1 + 16);
+    if (colL > colR - 60) { colL = w / 2 - 40; colR = w / 2 + 40; }
+    const rowT = Math.max(56, py0 - 14), rowB = Math.min(h - 106, py1 + 14);
+    const cols = { L: [], R: [], T: [], B: [] };
+    callouts.items.forEach(function (it) {
+      const p = PNP.project(it.r.cx, 0.1, it.r.cz);
+      it.sx = p.x; it.sy = p.y;
+      const dx = p.x - C.x, dy = p.y - C.y;
+      if (Math.abs(dx) * 1.15 >= Math.abs(dy)) cols[dx < 0 ? 'L' : 'R'].push(it);
+      else cols[dy < 0 ? 'T' : 'B'].push(it);
+    });
+    function layoutSide(list, isCol, pos, dir, gap, lo, hi) {
+      list.sort(function (a, b) { return isCol ? a.sy - b.sy : a.sx - b.sx; });
+      const n = list.length, total = (n - 1) * gap;
+      let mean = 0;
+      list.forEach(function (it) { mean += isCol ? it.sy : it.sx; });
+      mean /= Math.max(1, n);
+      const s0 = mean - total / 2;
+      for (let i = 0; i < n; i++) {
+        const it = list[i];
+        const slot = Math.max(lo, Math.min(hi, s0 + i * gap));
+        const on = now >= it.reveal;
+        if (on && !it.on) { it.on = true; it.el.classList.add('on'); }
+        it.el.style.left = (isCol ? pos : slot) + 'px';
+        it.el.style.top = (isCol ? slot : pos) + 'px';
+        it.el.style.transform = isCol
+          ? (dir < 0 ? 'translate(-100%,-50%)' : 'translate(0,-50%)')
+          : (dir < 0 ? 'translate(-50%,-100%)' : 'translate(-50%,0)');
+        it.ln.setAttribute('x1', it.sx); it.ln.setAttribute('y1', it.sy);
+        it.ln.setAttribute('x2', isCol ? pos - dir * 8 : slot);
+        it.ln.setAttribute('y2', isCol ? slot : pos - dir * 8);
+        it.ln.style.opacity = on ? 0.5 : 0;
+        it.dot.setAttribute('cx', it.sx); it.dot.setAttribute('cy', it.sy);
+        it.dot.style.opacity = on ? 0.65 : 0;
+      }
+    }
+    layoutSide(cols.L, true, colL, -1, 56, 168, h - 100);
+    layoutSide(cols.R, true, colR, 1, 56, 64, h - 100);
+    layoutSide(cols.T, false, rowT, -1, 104, 96, w - 96);
+    layoutSide(cols.B, false, rowB, 1, 104, 96, w - 96);
+  });
+
   function frame(now) {
     stepTweens(now);
     if (controls.enabled) controls.update();

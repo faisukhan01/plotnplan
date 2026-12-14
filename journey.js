@@ -1,8 +1,9 @@
 /* ============================================================
-   PLOT & PLAN — Live 3D/5D Prototype · journey.js  (v2.0)
+   PLOT & PLAN — Live 3D/5D Prototype · journey.js  (v2.3)
    6-stage journey: Blueprint → Build 3D → Explore → 4D Time →
-   5D Cost (popup card) → Inside Tour (furnished walkthrough).
+   5D Cost (dark modal) → Inside Tour (furnished walkthrough).
    Plus: room cost popups, auto orbit tour, embed mode, keys.
+   Boots straight into the journey (no landing card).
    ============================================================ */
 (function () {
   'use strict';
@@ -21,7 +22,7 @@
     tlPlay: $('tlPlay'), phaseChips: $('phaseChips'),
     costModal: $('costModal'), costCard: $('costCard'), costClose: $('costClose'),
     costReopen: $('costReopen'), cpTotal: $('cpTotal'), cpRate: $('cpRate'), cpRows: $('cpRows'),
-    landing: $('landing'), startBtn: $('startBtn'), canvas: $('c')
+    canvas: $('c')
   };
 
   PNP.state = { stage: -1, tourOn: false, playing: false, selectedRoom: -1, sliderG: 0, committed: 0, shownCost: 0 };
@@ -33,37 +34,37 @@
       key: 'blueprint', title: 'Stage 1 · The Blueprint',
       hint: 'An architect-grade floor plan draws itself in real time',
       next: 'Build in 3D →',
-      hud: ['1 · BLUEPRINT · 2D', 'A real 2D floor plan', 'Walls, room fills, furniture symbols and dimensions draw themselves on a full drawing sheet — the exact plan that is about to become a live 3D model.']
+      hud: ['01 · BLUEPRINT · 2D', 'A real 2D floor plan', 'Walls, room fills and furniture symbols draw themselves on a 1:100 sheet — rooms are annotated around the plan.']
     },
     {
       key: 'build', title: 'Stage 2 · Blueprint → 3D',
       hint: 'The model rises live — real geometry, no video',
       next: 'Explore the model →',
-      hud: ['2 · BUILD · 3D GEOMETRY', 'Geometry rises from the plan', 'Every wall, slab and window is real 3D geometry, built procedurally — not a video, not an image.']
+      hud: ['02 · BUILD · 3D', 'Geometry rises from the plan', 'Every wall, slab and window is real 3D geometry — built procedurally, not a video.']
     },
     {
       key: 'explore', title: 'Stage 3 · Explore in Real Time',
       hint: 'Drag to orbit · click any room for its live cost card',
       next: 'Add the 4th Dimension →',
-      hud: ['3 · EXPLORE · REAL-TIME 3D', 'Walk around your future home', 'Drag to orbit, scroll to zoom, and click any room — its area and indicative cost appear instantly.']
+      hud: ['03 · EXPLORE · 3D', 'Walk around your future home', 'Drag to orbit · scroll to zoom · click any room for its area and indicative cost.']
     },
     {
       key: 'time4d', title: 'Stage 4 · 4D — Time',
       hint: 'Drag the timeline: the house builds itself month by month',
       next: 'Add the 5th Dimension →',
-      hud: ['4 · TIME · CONSTRUCTION PROGRAMME', 'The 4th dimension: time', 'Drag the timeline — the house builds itself month by month, from foundation to handover, exactly to programme.']
+      hud: ['04 · 4D · TIME', 'Build it month by month', 'Drag the timeline — the house builds itself from foundation to handover, exactly to programme.']
     },
     {
       key: 'cost5d', title: 'Stage 5 · 5D — Cost',
       hint: 'Budget accrues live — summary card pops up, close it anytime',
       next: 'Inside the House →',
-      hud: ['5 · COST · 5D BUDGET', 'The 5th dimension: cost', 'Cost is joined to the model — as time advances, the committed budget grows. The summary card pops up; close it to explore the model freely.']
+      hud: ['05 · 5D · COST', 'Budget joined to time', 'As time advances, the committed budget grows. Close the summary card to explore the model freely.']
     },
     {
       key: 'tour', title: 'Stage 6 · Inside Tour',
       hint: 'Walk in — every room fully furnished, roof off for the view',
       next: 'Replay Journey ↺',
-      hud: ['6 · INSIDE TOUR · WALKTHROUGH', 'Step inside your future home', 'Fly through every room — lounge, kitchen, bedrooms, baths, stair, terrace, lawn and poolside. Drag to look around, pick rooms below.']
+      hud: ['06 · INSIDE TOUR', 'Step inside your future home', 'Fly through every furnished room — lounge, kitchen, bedrooms, baths, terrace, lawn and poolside. Pick rooms below.']
     }
   ];
 
@@ -106,7 +107,7 @@
     bp.grid.material.opacity = 0;
     bp.paper.material.opacity = 1;
     bpMeshes.forEach(function (m) { m.material.opacity = 1; });
-    PNP.ROOMS.forEach(function (r) { PNP.setLabelVisible(r.label, false); });
+    PNP.setBpLabels(false);
     [bp.dimWidth, bp.dimDepth, bp.dimArea, bp.tbLabel, bp.nLabel].forEach(function (l) { PNP.setLabelVisible(l, false); });
     bpGroupVisible(true);
   }
@@ -152,13 +153,8 @@
     drawLine(bp.outerLine, 420, afterRooms);
     drawLine(bp.garageOutline, 340, afterRooms + 210);
     drawLine(bp.upperOutline, 480, afterRooms + 420);
-    // labels
-    PNP.ROOMS.forEach(function (r, i) {
-      bpAnims.push(PNP.tween({
-        dur: 10, delay: afterRooms + 660 + i * 62,
-        update: function () {}, done: function () { PNP.setLabelVisible(r.label, true); }
-      }));
-    });
+    // annotated room callouts appear around the plan
+    bpAnims.push(PNP.tween({ dur: 10, delay: afterRooms + 640, update: function () {}, done: function () { PNP.setBpLabels(true); } }));
     bpAnims.push(PNP.tween({ dur: 10, delay: afterRooms + 660 + PNP.ROOMS.length * 62 + 180, update: function () {}, done: function () {
       PNP.setLabelVisible(bp.dimWidth, true);
       PNP.setLabelVisible(bp.dimDepth, true);
@@ -184,7 +180,7 @@
         bp.paper.material.opacity = paperStart * (1 - k);
       }
     });
-    PNP.ROOMS.forEach(function (r) { PNP.setLabelVisible(r.label, false); });
+    PNP.setBpLabels(false);
     [bp.dimWidth, bp.dimDepth, bp.dimArea, bp.tbLabel, bp.nLabel].forEach(function (l) { PNP.setLabelVisible(l, false); });
   }
   // fully-drawn blueprint, labels hidden (used by stage 1 before the build)
@@ -194,7 +190,7 @@
     bp.grid.material.opacity = 0.4;
     bp.paper.material.opacity = 1;
     bpMeshes.forEach(function (m) { m.material.opacity = 0.96; });
-    PNP.ROOMS.forEach(function (r) { PNP.setLabelVisible(r.label, false); });
+    PNP.setBpLabels(false);
     [bp.dimWidth, bp.dimDepth, bp.dimArea, bp.tbLabel, bp.nLabel].forEach(function (l) { PNP.setLabelVisible(l, false); });
     bpGroupVisible(true);
   }
@@ -322,7 +318,7 @@
     PNP.setFurnishings(fittingsLocal);
     S.committed = committed;
     els.tlMonth.textContent = 'Month ' + (month).toFixed(1) + ' of ' + PNP.MONTHS;
-    els.phaseSlider.style.background = 'linear-gradient(90deg,#2176F0 0%,#2176F0 ' + (g * 100) + '%,#DFE9F5 ' + (g * 100) + '%)';
+    els.phaseSlider.style.background = 'linear-gradient(90deg,#2563EB 0%,#2563EB ' + (g * 100) + '%,rgba(255,255,255,.16) ' + (g * 100) + '%)';
     if (S.stage === 4 || (opts && opts.cost)) updateCostPanel();
   }
   let costTween = null;
@@ -352,7 +348,7 @@
   function stopPlay() {
     if (playTween) { PNP.killTween(playTween); playTween = null; }
     S.playing = false;
-    els.tlPlay.textContent = '▶ Play build';
+    els.tlPlay.textContent = '▶ Build';
   }
   els.tlPlay.addEventListener('click', function () {
     if (S.playing) { stopPlay(); return; }
@@ -368,7 +364,7 @@
       },
       done: function () {
         S.playing = false;
-        els.tlPlay.textContent = '↺ Replay build';
+        els.tlPlay.textContent = '↺ Replay';
       }
     });
   });
@@ -427,7 +423,7 @@
   /* ================= STAGE MACHINE ================= */
   let autoNextTimer = null;
   function hideBpLabels() {
-    PNP.ROOMS.forEach(function (r) { PNP.setLabelVisible(r.label, false); });
+    PNP.setBpLabels(false);
     [bp.dimWidth, bp.dimDepth, bp.dimArea, bp.tbLabel, bp.nLabel].forEach(function (l) { PNP.setLabelVisible(l, false); });
   }
   function goStage(i) {
@@ -482,7 +478,7 @@
       });
       buildTimers.push({ tw: tw });
       flyTo('fourD', 1500);
-      els.tlPlay.textContent = '▶ Play build';
+      els.tlPlay.textContent = '▶ Build';
     } else if (i === 4) {
       bpGroupVisible(false);
       // opening 5D cold (slider never touched): show the finished house + full budget as the payoff view
@@ -501,9 +497,8 @@
 
   /* ---------------- navigation wiring ---------------- */
   els.nextBtn.addEventListener('click', function () {
-    if (S.stage === -1) { startDemo(); return; }
     if (S.stage >= 5) { goStage(0); return; }
-    goStage(S.stage + 1);
+    goStage(Math.max(0, S.stage) + 1);
   });
   els.backBtn.addEventListener('click', function () {
     if (S.stage > 0) goStage(S.stage - 1);
@@ -511,39 +506,17 @@
   els.pills.forEach(function (p) {
     p.addEventListener('click', function () {
       const i = parseInt(p.getAttribute('data-stage'), 10);
-      if (S.stage === -1) startDemo();
       goStage(i);
     });
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowRight') { if (S.stage === -1) startDemo(); else goStage(Math.min(5, S.stage + 1)); }
+    if (e.key === 'ArrowRight') { goStage(Math.min(5, Math.max(0, S.stage) + 1)); }
     else if (e.key === 'ArrowLeft') { if (S.stage > 0) goStage(S.stage - 1); }
-    else if (e.key >= '1' && e.key <= '6') { if (S.stage === -1) startDemo(); goStage(parseInt(e.key, 10) - 1); }
+    else if (e.key >= '1' && e.key <= '6') { goStage(parseInt(e.key, 10) - 1); }
   });
 
-  /* ---------------- landing / embed ---------------- */
-  function startDemo() {
-    els.landing.classList.add('hidden');
-    goStage(0);
-  }
-  els.startBtn.addEventListener('click', startDemo);
-
+  /* ---------------- boot — straight into the journey (no landing card) ---------------- */
   const params = new URLSearchParams(window.location.search);
-  const isEmbed = params.get('embed') === '1';
-  if (isEmbed) {
-    document.body.classList.add('embed');
-    els.landing.classList.add('hidden');
-    setTimeout(function () { goStage(0); }, 350);
-  } else {
-    // overview idle state behind landing card
-    setPills(-1);
-    els.hud.classList.add('hidden');
-    els.backBtn.style.visibility = 'hidden';
-    els.siTitle.textContent = 'PLOT & PLAN · Live Product Prototype';
-    els.siHint.textContent = 'Press Start — or navigate with ← → keys and pills above';
-    els.nextBtn.innerHTML = '▶ Start the Journey';
-    PNP.controls.enabled = true;             // gentle manual orbit behind landing
-    PNP.controls.autoRotate = true;
-    PNP.controls.autoRotateSpeed = 0.55;
-  }
+  if (params.get('embed') === '1') document.body.classList.add('embed');
+  setTimeout(function () { goStage(0); }, 300);
 })();
