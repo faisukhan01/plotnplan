@@ -97,7 +97,7 @@
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
   PNP.CAMS = {
     overview:  { pos: [15, 10, 16.5],     tgt: [0, 1.4, 0] },
-    blueprint: { pos: [0.5, 15.5, 6.0],   tgt: [0, 0, 0.8] },
+    blueprint: { pos: [0.4, 21.2, 5.0],   tgt: [0, 0, 0.3] },
     hero:      { pos: [14.5, 8.6, 17.8],  tgt: [-0.3, 2.6, 0] },
     fourD:     { pos: [11.8, 6.6, 14.6],  tgt: [0, 2.8, 0] },
     fiveD:     { pos: [-13.8, 7.6, 15.2], tgt: [0, 2.4, 0] }
@@ -711,8 +711,8 @@
     renderer.setSize(w, h, false);
     // narrow viewports (embed mode): pull the blueprint camera back so the plan fits
     PNP.CAMS.blueprint = (w / h < 1.45)
-      ? { pos: [0.5, 19.8, 9.2], tgt: [0, 0, 0.2] }
-      : { pos: [0.5, 17.6, 7.2], tgt: [0, 0, 0.2] };
+      ? { pos: [0.4, 24.8, 7.4], tgt: [0, 0, 0.3] }
+      : { pos: [0.4, 21.2, 5.0], tgt: [0, 0, 0.3] };
   };
   window.addEventListener('resize', PNP.resize);
   PNP.resize();

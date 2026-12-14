@@ -84,6 +84,9 @@
       p.classList.toggle('active', i === active);
       p.classList.remove('locked');
     });
+    // journey progress bar in the navbar (stage 1..6 → 1/6..6/6)
+    const pct = active < 0 ? 0 : ((active + 1) / els.pills.length) * 100;
+    document.documentElement.style.setProperty('--sp', pct.toFixed(1) + '%');
   }
   function showHud(def) {
     els.hudKick.textContent = def[0];
@@ -121,42 +124,42 @@
     killBpAnims();
     resetBlueprint();
     // sheet + grid fade in
-    bpAnims.push(PNP.tween({ dur: 700, update: function (k) { bp.grid.material.opacity = 0.4 * k; } }));
+    bpAnims.push(PNP.tween({ dur: 550, update: function (k) { bp.grid.material.opacity = 0.4 * k; } }));
     // sheet border + title block
-    bp.sheetLines.forEach(function (l, i) { drawLine(l, 400, 150 + i * 130); });
+    bp.sheetLines.forEach(function (l, i) { drawLine(l, 340, 100 + i * 110); });
     // plot outline
-    drawLine(bp.plotOutline, 700, 500);
+    drawLine(bp.plotOutline, 600, 400);
     // wall poché fades in as a block
     bpAnims.push(PNP.tween({
-      dur: 800, delay: 950, ease: EASE.oCubic,
+      dur: 700, delay: 780, ease: EASE.oCubic,
       update: function (k) { bpMeshes.forEach(function (m) { m.material.opacity = k; }); }
     }));
-    drawLine(bp.doorArc, 350, 1500);
+    drawLine(bp.doorArc, 300, 1230);
     // room lines + tints staggered
     bp.rooms.forEach(function (line, i) {
-      const d = 1400 + i * 130;
-      drawLine(line, 300, d);
+      const d = 1150 + i * 88;
+      drawLine(line, 260, d);
       bpAnims.push(PNP.tween({
-        dur: 400, delay: d + 100, ease: EASE.oCubic,
+        dur: 340, delay: d + 80, ease: EASE.oCubic,
         update: function (k) { bp.tints[i].material.opacity = (PNP.ROOMS[i].y > 0 ? 0.16 : 0.3) * k; }
       }));
     });
     // furniture plan symbols
     bp.furn.forEach(function (line, i) {
-      drawLine(line, 220, 1500 + bp.rooms.length * 130 + i * 26);
+      drawLine(line, 180, 1150 + bp.rooms.length * 88 + i * 16);
     });
-    const afterRooms = 1500 + bp.rooms.length * 130 + 300;
-    drawLine(bp.outerLine, 500, afterRooms);
-    drawLine(bp.garageOutline, 400, afterRooms + 250);
-    drawLine(bp.upperOutline, 600, afterRooms + 500);
+    const afterRooms = 1150 + bp.rooms.length * 88 + 240;
+    drawLine(bp.outerLine, 420, afterRooms);
+    drawLine(bp.garageOutline, 340, afterRooms + 210);
+    drawLine(bp.upperOutline, 480, afterRooms + 420);
     // labels
     PNP.ROOMS.forEach(function (r, i) {
       bpAnims.push(PNP.tween({
-        dur: 10, delay: afterRooms + 850 + i * 80,
+        dur: 10, delay: afterRooms + 660 + i * 62,
         update: function () {}, done: function () { PNP.setLabelVisible(r.label, true); }
       }));
     });
-    bpAnims.push(PNP.tween({ dur: 10, delay: afterRooms + 850 + PNP.ROOMS.length * 80 + 250, update: function () {}, done: function () {
+    bpAnims.push(PNP.tween({ dur: 10, delay: afterRooms + 660 + PNP.ROOMS.length * 62 + 180, update: function () {}, done: function () {
       PNP.setLabelVisible(bp.dimWidth, true);
       PNP.setLabelVisible(bp.dimDepth, true);
       PNP.setLabelVisible(bp.dimArea, true);
@@ -239,6 +242,9 @@
       bp.highlights[S.selectedRoom].visible = false;
       S.selectedRoom = -1;
     }
+    // reset inline styles too — the per-frame projector may have set opacity:1 inline
+    els.popup.style.opacity = 0;
+    els.popup.style.pointerEvents = 'none';
     els.popup.classList.add('hidden');
   }
   function selectRoom(idx) {
