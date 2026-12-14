@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLOT &amp; PLAN · Live 3D/5D Prototype</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232176F0'/%3E%3Cpath d='M8 22 16 9l8 13' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 22v-5h8v5' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#163A67; --ink-2:#1D4575; --blue:#2176F0; --blue-text:#1B5FD0;
+  --blue-light:#7FB6F8; --blue-bg:#E9F2FD; --teal:#0C8F6B; --teal-bg:#E6F7F1;
+  --orange:#C25508; --orange-bg:#FEF0E3;
+  --beige:#F1F7FE; --beige-2:#D9E8F9; --near-white:#F6FAFE;
+  --gray-text:#5C6C86; --gray-muted:#8B9AB1; --line:#DFE9F5; --line-soft:#EFF4FA;
+  --shadow-card:0 10px 30px -12px rgba(22,58,103,.25), 0 2px 8px -2px rgba(22,58,103,.10);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;overflow:hidden;}
+body{
+  font-family:'Inter',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(1200px 600px at 85% -10%, #DBEAFB 0%, rgba(219,234,251,0) 60%),
+    radial-gradient(900px 500px at -10% 110%, #E7F3EC 0%, rgba(231,243,236,0) 55%),
+    linear-gradient(180deg,#EAF3FD 0%,#F7FAFE 48%,#EFF5EE 100%);
+}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;}
+
+/* ---------- Top bar ---------- */
+#topbar{
+  position:relative;z-index:40;flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 18px;
+  background:rgba(255,255,255,.82);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line-soft);
+}
+.brand{display:flex;align-items:center;gap:11px;min-width:0;}
+.brand .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#2176F0,#1B5FD0);
+  display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px -6px rgba(33,118,240,.55);flex-shrink:0;}
+.brand .name{font-size:16.5px;font-weight:800;letter-spacing:.02em;line-height:1.05;white-space:nowrap;}
+.brand .sub{font-size:9.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gray-muted);white-space:nowrap;}
+.chip-live{
+  font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--teal);background:var(--teal-bg);border:1px solid rgba(12,143,107,.25);
+  border-radius:9999px;padding:5px 12px;display:flex;align-items:center;gap:7px;white-space:nowrap;
+}
+.chip-live .dot{width:7px;height:7px;border-radius:99px;background:var(--teal);animation:pulse 1.6s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+
+/* stage pills */
+#stages{display:flex;align-items:center;gap:6px;background:var(--near-white);border:1px solid var(--line-soft);border-radius:9999px;padding:4px;}
+.stage-pill{
+  display:flex;align-items:center;gap:7px;border:none;cursor:pointer;
+  background:transparent;border-radius:9999px;padding:6px 13px;
+  font-family:inherit;font-size:12px;font-weight:700;color:var(--gray-text);
+  transition:all .25s ease;white-space:nowrap;
+}
+.stage-pill .n{
+  width:18px;height:18px;border-radius:99px;font-size:10px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;
+  background:#fff;border:1.5px solid var(--line);color:var(--gray-muted);transition:all .25s;
+}
+.stage-pill:hover{color:var(--blue-text);background:var(--blue-bg);}
+.stage-pill.active{background:var(--blue);color:#fff;box-shadow:0 6px 14px -6px rgba(33,118,240,.6);}
+.stage-pill.active .n{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.5);color:#fff;}
+.stage-pill.locked{opacity:.55;cursor:default;}
+
+/* ---------- Viewport ---------- */
+#viewport{position:relative;flex:1;min-height:0;}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;}
+#c:active{cursor:grabbing;}
+#labelLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
+
+/* blueprint labels */
+.blabel{
+  position:absolute;transform:translate(-50%,-50%);
+  font-size:11px;font-weight:700;color:var(--ink);
+  background:rgba(255,255,255,.9);border:1px solid var(--line);
+  border-radius:7px;padding:3px 9px;white-space:nowrap;
+  box-shadow:0 3px 10px -4px rgba(22,58,103,.25);
+  opacity:0;transition:opacity .4s;
+}
+.blabel small{display:block;font-size:9px;font-weight:600;color:var(--gray-muted);letter-spacing:.02em;}
+.dlabel{
+  position:absolute;transform:translate(-50%,-50%);
+  font-size:9.5px;font-weight:700;color:var(--blue-text);
+  background:var(--blue-bg);border-radius:5px;padding:2px 7px;white-space:nowrap;
+  opacity:0;transition:opacity .4s;
+}
+
+/* stage HUD card */
+#hud{
+  position:absolute;left:16px;top:14px;z-index:30;max-width:315px;
+  background:rgba(255,255,255,.9);backdrop-filter:blur(8px);
+  border:1px solid var(--line-soft);border-radius:14px;padding:12px 15px;
+  box-shadow:var(--shadow-card);
+  transition:opacity .4s, transform .4s;
+}
+#hud.hidden{opacity:0;transform:translateY(-6px);pointer-events:none;}
+#hud .kick{font-size:9px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--blue-text);
+  display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+#hud .kick .bar{width:18px;height:3px;border-radius:99px;background:var(--blue);}
+#hud h2{margin:0;font-size:15.5px;font-weight:800;line-height:1.25;}
+#hud p{margin:4px 0 0;font-size:11.5px;line-height:1.45;color:var(--gray-text);}
+
+/* room popup */
+#roomPopup{
+  position:absolute;z-index:45;width:225px;
+  background:#fff;border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 18px 40px -14px rgba(22,58,103,.4);
+  padding:12px 14px;transform:translate(-50%,calc(-100% - 14px));
+  transition:opacity .25s;
+}
+#roomPopup:after{
+  content:'';position:absolute;left:50%;bottom:-6px;width:12px;height:12px;
+  background:#fff;border-right:1px solid var(--line);border-bottom:1px solid var(--line);
+  transform:translateX(-50%) rotate(45deg);
+}
+#roomPopup.hidden{opacity:0;pointer-events:none;}
+#roomPopup .rp-close{position:absolute;top:7px;right:8px;border:none;background:var(--near-white);
+  width:20px;height:20px;border-radius:99px;color:var(--gray-muted);font-size:10px;cursor:pointer;line-height:1;}
+#roomPopup .rp-floor{font-size:8.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--blue-text);}
+#roomPopup h3{margin:3px 0 6px;font-size:15px;font-weight:800;}
+#roomPopup .rp-row{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--gray-text);padding:4px 0;border-top:1px dashed var(--line);}
+#roomPopup .rp-row b{color:var(--ink);font-size:12.5px;}
+#roomPopup .rp-tag{margin-top:8px;font-size:8.5px;font-weight:700;letter-spacing:.06em;color:var(--orange);
+  background:var(--orange-bg);border-radius:6px;padding:3px 8px;display:inline-block;}
+
+/* ---------- Bottom bar ---------- */
+#bottombar{
+  position:relative;z-index:40;flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 18px;background:rgba(255,255,255,.82);backdrop-filter:blur(10px);
+  border-top:1px solid var(--line-soft);
+}
+.btn{
+  border:none;cursor:pointer;font-family:inherit;border-radius:12px;
+  display:inline-flex;align-items:center;gap:8px;transition:all .22s ease;
+}
+.btn-ghost{background:#fff;border:1px solid var(--line);color:var(--gray-text);
+  font-size:12.5px;font-weight:700;padding:10px 16px;}
+.btn-ghost:hover{border-color:var(--blue-light);color:var(--blue-text);background:var(--blue-bg);}
+.btn-primary{background:linear-gradient(135deg,#2176F0,#1B5FD0);color:#fff;
+  font-size:13px;font-weight:800;padding:11px 22px;box-shadow:0 10px 22px -8px rgba(33,118,240,.65);}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 14px 26px -8px rgba(33,118,240,.75);}
+.btn-primary:active{transform:translateY(0);}
+.btn-tour{background:var(--ink);color:#fff;font-size:12px;font-weight:700;padding:10px 16px;}
+.btn-tour:hover{background:var(--ink-2);}
+.btn-tour.on{background:var(--orange);box-shadow:0 8px 18px -8px rgba(194,85,8,.6);}
+#stageInfo{flex:1;text-align:center;min-width:0;}
+#stageInfo .t{font-size:13.5px;font-weight:800;}
+#stageInfo .h{font-size:10.5px;color:var(--gray-muted);margin-top:2px;}
+
+/* ---------- 4D timeline panel ---------- */
+#timelinePanel{
+  position:absolute;z-index:35;left:50%;bottom:16px;transform:translateX(-50%);
+  width:min(620px,92vw);
+  background:rgba(255,255,255,.94);backdrop-filter:blur(10px);
+  border:1px solid var(--line);border-radius:16px;padding:13px 18px 11px;
+  box-shadow:var(--shadow-card);
+  transition:opacity .4s, transform .4s;
+}
+#timelinePanel.hidden{opacity:0;transform:translateX(-50%) translateY(14px);pointer-events:none;}
+.tl-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;}
+.tl-head .lbl{font-size:9.5px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--blue-text);
+  display:flex;align-items:center;gap:7px;}
+.tl-head .month{font-size:12px;font-weight:800;color:var(--ink);background:var(--blue-bg);
+  border-radius:8px;padding:4px 11px;}
+#phaseSlider{width:100%;appearance:none;-webkit-appearance:none;height:7px;border-radius:99px;
+  background:linear-gradient(90deg,var(--blue) 0%,var(--blue) 0%, #DFE9F5 0%);outline:none;cursor:pointer;}
+#phaseSlider::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:21px;height:21px;border-radius:99px;
+  background:#fff;border:4px solid var(--blue);box-shadow:0 3px 10px -2px rgba(33,118,240,.6);cursor:grab;}
+#phaseSlider::-moz-range-thumb{width:15px;height:15px;border-radius:99px;background:#fff;border:4px solid var(--blue);cursor:grab;}
+#phaseChips{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap;}
+.phase-chip{font-size:9.5px;font-weight:700;letter-spacing:.03em;color:var(--gray-text);
+  background:var(--near-white);border:1px solid var(--line-soft);border-radius:9999px;padding:4px 10px;
+  transition:all .3s;white-space:nowrap;}
+.phase-chip.done{background:var(--teal-bg);border-color:rgba(12,143,107,.3);color:var(--teal);}
+.phase-chip.now{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 5px 12px -5px rgba(33,118,240,.6);}
+.tl-play{background:var(--blue);color:#fff;border:none;border-radius:10px;padding:7px 14px;
+  font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  box-shadow:0 6px 14px -6px rgba(33,118,240,.6);transition:all .2s;}
+.tl-play:hover{transform:translateY(-1px);}
+
+/* ---------- 5D cost panel ---------- */
+#costPanel{
+  position:absolute;z-index:35;right:16px;top:14px;width:272px;
+  background:rgba(255,255,255,.94);backdrop-filter:blur(10px);
+  border:1px solid var(--line);border-radius:16px;padding:14px 16px;
+  box-shadow:var(--shadow-card);transition:opacity .4s, transform .4s;
+}
+#costPanel.hidden{opacity:0;transform:translateX(12px);pointer-events:none;}
+#costPanel .cp-kick{font-size:9px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--blue-text);
+  display:flex;align-items:center;gap:7px;}
+#costPanel .cp-kick .bar{width:18px;height:3px;border-radius:99px;background:var(--blue);}
+#costPanel h3{margin:5px 0 2px;font-size:14.5px;font-weight:800;}
+#costPanel .cp-total{font-size:24px;font-weight:800;letter-spacing:-.01em;color:var(--ink);
+  padding:9px 0 2px;font-variant-numeric:tabular-nums;}
+#costPanel .cp-total small{font-size:11px;font-weight:700;color:var(--gray-muted);}
+.cp-rate{font-size:10px;font-weight:700;color:var(--teal);background:var(--teal-bg);
+  border-radius:7px;padding:4px 9px;display:inline-block;margin-bottom:10px;}
+.cp-row{margin:8px 0 0;}
+.cp-row .t{display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:var(--gray-text);margin-bottom:3px;}
+.cp-row .t b{color:var(--ink);font-variant-numeric:tabular-nums;}
+.cp-row .bar{height:6px;border-radius:99px;background:var(--line-soft);overflow:hidden;}
+.cp-row .bar i{display:block;height:100%;width:0%;border-radius:99px;
+  background:linear-gradient(90deg,#2176F0,#7FB6F8);transition:width .35s ease;}
+.cp-note{margin-top:11px;font-size:8.8px;line-height:1.5;color:var(--gray-muted);
+  border-top:1px dashed var(--line);padding-top:8px;}
+
+/* ---------- Landing overlay ---------- */
+#landing{
+  position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,rgba(247,250,254,.55) 0%,rgba(247,250,254,.25) 45%,rgba(247,250,254,.45) 100%);
+  backdrop-filter:blur(2px);transition:opacity .6s;
+}
+#landing.hidden{opacity:0;pointer-events:none;}
+.land-card{
+  width:min(560px,92vw);background:rgba(255,255,255,.96);border:1px solid var(--line);
+  border-radius:22px;padding:34px 38px 30px;text-align:center;
+  box-shadow:0 30px 70px -25px rgba(22,58,103,.45);
+  animation:rise .7s cubic-bezier(.2,.9,.3,1.2) both;
+}
+@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+.land-card .k{font-size:10px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--blue-text);
+  display:inline-flex;align-items:center;gap:8px;}
+.land-card .k:before,.land-card .k:after{content:'';width:22px;height:2px;background:var(--blue-light);border-radius:99px;}
+.land-card h1{margin:12px 0 10px;font-size:33px;font-weight:900;line-height:1.13;letter-spacing:-.01em;}
+.land-card h1 .grad{background:linear-gradient(100deg,#2176F0 10%,#0C8F6B 90%);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.land-card p{margin:0 auto 20px;font-size:13.5px;line-height:1.6;color:var(--gray-text);max-width:430px;}
+.land-feats{display:flex;gap:8px;justify-content:center;margin-bottom:22px;flex-wrap:wrap;}
+.land-feat{font-size:10.5px;font-weight:700;color:var(--blue-text);background:var(--blue-bg);
+  border:1px solid var(--beige-2);border-radius:9999px;padding:6px 13px;}
+.land-hint{margin-top:14px;font-size:9.5px;color:var(--gray-muted);}
+
+/* footer note */
+#footerNote{
+  position:absolute;z-index:50;left:50%;bottom:6px;transform:translateX(-50%);
+  font-size:8.8px;color:var(--gray-muted);white-space:nowrap;opacity:.85;
+  text-shadow:0 1px 0 rgba(255,255,255,.7);pointer-events:none;
+}
+
+/* error overlay */
+#errorOverlay{position:absolute;inset:0;z-index:100;display:none;align-items:center;justify-content:center;background:#F6FAFE;}
+#errorOverlay.show{display:flex;}
+#errorOverlay .box{max-width:440px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 28px;text-align:center;box-shadow:var(--shadow-card);}
+
+/* ---------- Embed mode ---------- */
+body.embed #topbar{padding:6px 10px;}
+body.embed .brand .logo{width:28px;height:28px;border-radius:8px;}
+body.embed .brand .name{font-size:12.5px;}
+body.embed .brand .sub{display:none;}
+body.embed .chip-live{padding:3px 8px;font-size:8px;}
+body.embed .stage-pill{padding:4px 8px;font-size:10px;gap:5px;}
+body.embed .stage-pill .n{width:15px;height:15px;font-size:8.5px;}
+body.embed .stage-pill .pl-text{display:none;}
+body.embed .stage-pill.active .pl-text{display:inline;}
+body.embed #hud{max-width:230px;padding:9px 12px;left:10px;top:10px;}
+body.embed #hud h2{font-size:12.5px;}
+body.embed #hud p{font-size:10px;}
+body.embed #bottombar{padding:6px 10px;}
+body.embed .btn-ghost{padding:7px 11px;font-size:11px;}
+body.embed .btn-primary{padding:8px 14px;font-size:11.5px;}
+body.embed .btn-tour{padding:7px 11px;font-size:11px;}
+body.embed #stageInfo .t{font-size:11.5px;}
+body.embed #stageInfo .h{display:none;}
+body.embed #footerNote{display:none;}
+body.embed #timelinePanel{width:min(560px,94vw);padding:9px 13px 8px;bottom:10px;}
+body.embed #costPanel{width:225px;padding:10px 13px;right:10px;top:10px;}
+body.embed #costPanel .cp-total{font-size:19px;}
+body.embed #roomPopup{width:196px;}
+body.embed #footerNote{display:none;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ TOP BAR ============ -->
+  <header id="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
+          <path d="M7 23 16 8l9 15" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M11.5 23v-6h9v6" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/>
+          <path d="M3 27h26" stroke="#7FB6F8" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="2.5 3"/>
+        </svg>
+      </div>
+      <div>
+        <div class="name">PLOT &amp; PLAN</div>
+        <div class="sub">Residential 3D Studio</div>
+      </div>
+      <span class="chip-live"><span class="dot"></span>Live 3D / 5D Prototype</span>
+    </div>
+
+    <div id="stages">
+      <button class="stage-pill" data-stage="0"><span class="n">1</span><span class="pl-text">Blueprint</span></button>
+      <button class="stage-pill" data-stage="1"><span class="n">2</span><span class="pl-text">Build 3D</span></button>
+      <button class="stage-pill" data-stage="2"><span class="n">3</span><span class="pl-text">Explore</span></button>
+      <button class="stage-pill" data-stage="3"><span class="n">4</span><span class="pl-text">4D Time</span></button>
+      <button class="stage-pill" data-stage="4"><span class="n">5</span><span class="pl-text">5D Cost</span></button>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--gray-muted);" id="verTag">v1.0 · WebGL</span>
+    </div>
+  </header>
+
+  <!-- ============ VIEWPORT ============ -->
+  <div id="viewport">
+    <canvas id="c"></canvas>
+    <div id="labelLayer"></div>
+
+    <!-- stage HUD -->
+    <div id="hud" class="hidden">
+      <div class="kick"><span class="bar"></span><span id="hudKick">3D · GEOMETRY</span></div>
+      <h2 id="hudTitle">A real-time 3D house</h2>
+      <p id="hudBody">Drag to orbit. Scroll to zoom.</p>
+    </div>
+
+    <!-- room popup -->
+    <div id="roomPopup" class="hidden">
+      <button class="rp-close" id="rpClose">✕</button>
+      <div class="rp-floor" id="rpFloor">GROUND FLOOR</div>
+      <h3 id="rpName">Lounge</h3>
+      <div class="rp-row"><span>Area</span><b id="rpArea">310 sqft</b></div>
+      <div class="rp-row"><span>Indicative cost</span><b id="rpCost">PKR 992,000</b></div>
+      <div class="rp-row"><span>Dimensions</span><b id="rpDims">16' × 19'</b></div>
+      <span class="rp-tag">Illustrative · based on assumptions</span>
+    </div>
+
+    <!-- 4D timeline -->
+    <div id="timelinePanel" class="hidden">
+      <div class="tl-head">
+        <div class="lbl"><span class="dot" style="width:16px;height:3px;border-radius:99px;background:var(--blue);display:inline-block;"></span>4D · CONSTRUCTION TIMELINE</div>
+        <div style="display:flex;align-items:center;gap:9px;">
+          <button class="tl-play" id="tlPlay">▶ Play build</button>
+          <span class="month" id="tlMonth">Month 0 of 9</span>
+        </div>
+      </div>
+      <input type="range" id="phaseSlider" min="0" max="1000" value="0">
+      <div id="phaseChips"></div>
+    </div>
+
+    <!-- 5D cost -->
+    <div id="costPanel" class="hidden">
+      <div class="cp-kick"><span class="bar"></span>5D · INDICATIVE BUDGET</div>
+      <h3>Cost joined to time</h3>
+      <div class="cp-total">PKR <span id="cpTotal">0</span></div>
+      <div class="cp-rate" id="cpRate">≈ 0% of budget committed</div>
+      <div id="cpRows"></div>
+      <div class="cp-note">Demo figures only — assumption: ≈2,450 sqft covered area at an indicative ≈PKR 3,200/sqft construction rate. Not a quotation.</div>
+    </div>
+
+    <!-- footer note -->
+    <div id="footerNote">Demo prototype by Team PLOT &amp; PLAN — Faisal Arslan Khan · Abdullah Naeem · Abaid Ullah Asif &nbsp;·&nbsp; All figures are illustrative assumptions</div>
+
+    <!-- landing -->
+    <div id="landing">
+      <div class="land-card">
+        <span class="k">Live Product Prototype</span>
+        <h1>See the house <span class="grad">before it exists.</span></h1>
+        <p>This is PLOT &amp; PLAN running live — not slides, not screenshots. A real-time 3D/5D model: watch a blueprint become a house, walk around it, build it over time, and watch the budget accrue.</p>
+        <div class="land-feats">
+          <span class="land-feat">2D → 3D Geometry</span>
+          <span class="land-feat">4D · Time</span>
+          <span class="land-feat">5D · Cost</span>
+        </div>
+        <button class="btn btn-primary" id="startBtn" style="font-size:14.5px;padding:14px 30px;">▶ &nbsp;Start Live Demo</button>
+        <div class="land-hint">Best experienced fullscreen · drag to orbit · click rooms for costs</div>
+      </div>
+    </div>
+
+    <!-- error overlay -->
+    <div id="errorOverlay">
+      <div class="box">
+        <h3 style="margin:0 0 8px;">WebGL unavailable</h3>
+        <p style="margin:0;font-size:12.5px;color:var(--gray-text);">This prototype needs hardware-accelerated 3D. Please open it in Chrome / Edge / Firefox with WebGL enabled.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ BOTTOM BAR ============ -->
+  <footer id="bottombar">
+    <button class="btn btn-ghost" id="backBtn">← Back</button>
+    <div id="stageInfo">
+      <div class="t" id="siTitle">Stage 1 · The Blueprint</div>
+      <div class="h" id="siHint">A residential floor plan draws itself in real time</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:9px;">
+      <button class="btn btn-tour" id="tourBtn" style="display:none;">⟳ Auto Tour</button>
+      <button class="btn btn-primary" id="nextBtn">Build in 3D →</button>
+    </div>
+  </footer>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+<script src="scene.js"></script>
+<script src="journey.js"></script>
+</body>
+</html>
