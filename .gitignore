@@ -2,6 +2,10 @@
 .DS_Store
 Thumbs.db
 
+# logs
+*.log
+server.log
+
 # editor
 .vscode/
 .idea/
